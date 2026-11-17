@@ -28,4 +28,6 @@ Run `npm start` to serve the production build locally.
 
 The home screen opens on G7 in `Dm7 → G7 → Cmaj7` with B3 selected at G-string fret 4. Select any string and fret to see the exact note and octave, or focus the selected fret and navigate with the arrow keys.
 
+Edit the chord chart to try your own progression. For example, `| Dm7 G7 | Cmaj7 |` puts Dm7 and G7 two beats apart. The timeline keeps the last valid chart visible while you correct an error.
+
 VoicePath's pitch calculation runs in TypeScript in the browser. Guitar-LM integration is a later roadmap item.

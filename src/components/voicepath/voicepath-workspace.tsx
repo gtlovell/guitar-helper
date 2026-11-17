@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { AudioLines } from "lucide-react";
 import { getFretPosition, LAST_FRET, STANDARD_TUNING } from "@/lib/music/fretboard";
-import { STARTER_PROGRESSION } from "@/lib/music/progression";
+import { editProgression, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
 import { Fretboard } from "./fretboard";
+import { ProgressionEditor } from "./progression-editor";
 import { ProgressionTimeline } from "./progression-timeline";
 import styles from "./voicepath.module.css";
 
 export function VoicePathWorkspace() {
-  const [activeEventId, setActiveEventId] = useState<string>(STARTER_PROGRESSION[1].id);
+  const [progression, setProgression] = useState(STARTER_PROGRESSION_STATE);
   const [selected, setSelected] = useState(() => getFretPosition(3, 4));
   const { name, octave } = selected.pitch;
   const stringName = STANDARD_TUNING[selected.string].name;
@@ -31,13 +32,18 @@ export function VoicePathWorkspace() {
         <div className={styles.overview}>
           <section className={styles.panel} aria-labelledby="progression-title">
             <div className={styles.panelHeading}>
-              <h2 id="progression-title">Starter progression</h2>
-              <p>ii–V–I in C</p>
+              <h2 id="progression-title">Chord progression</h2>
+              <p>4/4</p>
             </div>
             <ProgressionTimeline
-              events={STARTER_PROGRESSION}
-              activeEventId={activeEventId}
-              onSelect={setActiveEventId}
+              events={progression.events}
+              activeEventId={progression.activeEventId}
+              onSelect={(activeEventId) => setProgression((state) => ({ ...state, activeEventId }))}
+            />
+            <ProgressionEditor
+              draft={progression.draft}
+              diagnostic={progression.diagnostic}
+              onEdit={(draft) => setProgression((state) => editProgression(state, draft))}
             />
           </section>
 

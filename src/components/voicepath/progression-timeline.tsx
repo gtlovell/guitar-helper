@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import type { ChordEvent } from "@/lib/music/progression";
+import { BEATS_PER_BAR, type ChordEvent } from "@/lib/music/progression";
 import styles from "./voicepath.module.css";
 
 type ProgressionTimelineProps = {
@@ -20,6 +20,8 @@ export function ProgressionTimeline({
       {events.map((event, index) => {
         const isCurrent = event.id === activeEventId;
         const isNext = activeIndex >= 0 && index === activeIndex + 1;
+        const bar = Math.floor(event.startBeat / BEATS_PER_BAR) + 1;
+        const beat = event.startBeat % BEATS_PER_BAR + 1;
 
         return (
           <li key={event.id}>
@@ -27,6 +29,7 @@ export function ProgressionTimeline({
               type="button"
               variant="ghost"
               className={styles.chord}
+              data-event-id={event.id}
               aria-current={isCurrent ? "step" : undefined}
               onClick={() => onSelect(event.id)}
             >
@@ -36,6 +39,9 @@ export function ProgressionTimeline({
                   {isCurrent ? "Current" : "Next"}
                 </span>
               ) : null}
+              <span className={styles.chordTiming}>
+                Bar {bar} · Beat {beat} · {event.durationBeats} {event.durationBeats === 1 ? "beat" : "beats"}
+              </span>
             </Button>
           </li>
         );

@@ -59,6 +59,7 @@
 .overview {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
+  align-items: start;
   gap: 0.75rem;
   margin-bottom: 0.75rem;
 }
@@ -95,7 +96,7 @@
 
 .timeline {
   display: grid;
-  grid-auto-columns: minmax(4.3rem, 1fr);
+  grid-auto-columns: minmax(8.25rem, 1fr);
   grid-auto-flow: column;
   gap: 0.45rem;
   overflow-x: auto;
@@ -103,20 +104,28 @@
   list-style: none;
 }
 
-.chord {
+.timeline li {
   display: flex;
+  min-width: 0;
+}
+
+.chord {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   width: 100%;
   height: auto;
-  min-height: 4.5rem;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 0.6rem;
+  min-height: 5rem;
+  align-content: center;
+  align-items: baseline;
+  justify-items: start;
+  gap: 0.2rem 0.55rem;
   padding: 0.45rem clamp(0.4rem, 1.5vw, 0.85rem);
   border: 1px solid #e9e2d6;
   border-radius: 0.65rem;
   background: #f6f2ea;
   color: #29342f;
   text-align: left;
+  transition: none;
 }
 
 .chord:hover {
@@ -135,6 +144,7 @@
 }
 
 .chordSymbol {
+  grid-column: 1 / -1;
   font-family: Georgia, serif;
   font-size: clamp(1.3rem, 3vw, 2.15rem);
   font-weight: 400;
@@ -142,9 +152,72 @@
 }
 
 .chordState {
+  grid-column: 2;
+  grid-row: 2;
   color: var(--muted-ink);
   font-size: 0.7rem;
   font-weight: 650;
+}
+
+.chordTiming {
+  grid-column: 1;
+  grid-row: 2;
+  color: var(--muted-ink);
+  font-size: 0.73rem;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.chartEditor {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 1rem;
+}
+
+.chartEditor label {
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.chartEditor textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #cfc8bb;
+  border-radius: 0.65rem;
+  background: #fffdf8;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.chartEditor textarea[aria-invalid="true"] {
+  border-color: var(--accent);
+}
+
+.chartEditor textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.chartHelp,
+.chartStatus {
+  color: var(--muted-ink);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.chartHelp code {
+  color: #29342f;
+}
+
+.chartStatus {
+  color: var(--accent);
+}
+
+.chartStatus:empty {
+  margin-top: -0.4rem;
 }
 
 .chord[aria-current="step"] .chordState {
@@ -317,11 +390,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .timeline {
+    grid-auto-columns: minmax(5.2rem, 1fr);
+  }
+
   .chord {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-start;
-    gap: 0.12rem;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1rem auto;
+    align-content: start;
+  }
+
+  .chordState {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .chordTiming {
+    grid-row: 3;
   }
 
   .selection {
