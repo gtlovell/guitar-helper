@@ -399,20 +399,11 @@ The first version is ready when a user can:
 
 The theory-engine tests should cover common-tone preservation, octave handling, alternate positions for a single MIDI note, enharmonic spelling, context-dependent dominant resolution, unavailable fret positions, and cases where the nearest physical position is a weaker harmonic choice. Use the representative progressions in Section 4 to check the default ranking.
 
-## 10. Relationship to Guitar-LM
+## 10. Standalone app and future Guitar-LM integration
 
-Given the work you've already done on Guitar-LM, I would build this as a standalone interface backed by a reusable theory engine, rather than starting another independent system of musical logic.
+VoicePath ships as a standalone app with its own TypeScript music and fretboard logic. The first version uses deterministic rules for chord analysis, target ranking, and explanations.
 
-You already have useful pieces: chord classification, voicing enumeration, melody targets, intent controls, and progression scoring. Several of those can feed the visualizer directly.
-
-The fretboard app could also become a debugging tool for Guitar-LM. It could visualize why the model selects certain notes, show the competing candidates, and make it easier to spot weak musical decisions.
-
-There is an important distinction between the two products:
-
-- Guitar-LM generates musical ideas.
-- VoicePath lets the guitarist explore, understand, and choose musical movements.
-
-I would not put AI-generated explanations or phrase generation into the first version. The harmonic relationships are deterministic enough to explain using structured rules. An LLM would add cost and create opportunities for incorrect music theory.
+A later Guitar-LM integration could bring in its voicing and melody ideas. VoicePath could also help inspect those ideas by showing which notes Guitar-LM chose and the alternatives the guitarist could try.
 
 ## 11. One important scope decision
 
@@ -424,6 +415,6 @@ Chordal voice leading tracks multiple voices within complete chord voicings. It 
 
 The second problem is considerably harder, especially on guitar, where notes can be redistributed across strings and voices can cross.
 
-I'd build melodic voice leading first, then use your existing Guitar-LM voicing engine to add full chord-to-chord movement.
+Build melodic voice leading first. When adding full chord-to-chord movement, evaluate the Guitar-LM voicing engine as a possible integration.
 
 That gives the project a clear first release while leaving room for a much more capable guitar composition tool.

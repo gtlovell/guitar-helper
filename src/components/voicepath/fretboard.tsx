@@ -1,0 +1,172 @@
+import { type CSSProperties, type KeyboardEvent, useRef } from "react";
+import {
+  type FretPosition,
+  getFretPosition,
+  LAST_FRET,
+  STANDARD_TUNING,
+} from "@/lib/music/fretboard";
+import styles from "./voicepath.module.css";
+
+const frets = Array.from({ length: LAST_FRET + 1 }, (_, fret) => fret);
+const boardDimensions = { "--fret-count": frets.length } as CSSProperties;
+const markers = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
+const strings = STANDARD_TUNING.map((tuning, string) => ({
+  name: tuning.name,
+  string,
+  positions: frets.map((fret) => getFretPosition(string, fret)),
+})).reverse();
+
+const cursorOffsets = new Map([
+  ["ArrowLeft", { fret: -1, string: 0 }],
+  ["ArrowRight", { fret: 1, string: 0 }],
+  ["ArrowUp", { fret: 0, string: 1 }],
+  ["ArrowDown", { fret: 0, string: -1 }],
+]);
+
+type FretboardProps = {
+  selected: FretPosition;
+  onSelect: (position: FretPosition) => void;
+};
+
+type FretCellProps = {
+  position: FretPosition;
+  selected: boolean;
+  onSelect: FretboardProps["onSelect"];
+  onMove: (string: number, fret: number) => void;
+};
+
+function FretCell({ position, selected, onSelect, onMove }: FretCellProps) {
+  const pitch = `${position.pitch.name}${position.pitch.octave}`;
+  const stringName = STANDARD_TUNING[position.string].name;
+
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const offset = cursorOffsets.get(event.key);
+    if (!offset || event.altKey || event.ctrlKey || event.metaKey) return;
+
+    event.preventDefault();
+    onMove(position.string + offset.string, position.fret + offset.fret);
+  }
+
+  return (
+    <button
+      type="button"
+      className={styles.fretCell}
+      data-string={position.string}
+      data-fret={position.fret}
+      aria-label={`${stringName} string, fret ${position.fret}, ${pitch}`}
+      aria-pressed={selected}
+      tabIndex={selected ? 0 : -1}
+      onClick={() => onSelect(position)}
+      onKeyDown={handleKeyDown}
+    >
+      <span className={styles.fretNote} aria-hidden="true">
+        {pitch}
+      </span>
+    </button>
+  );
+}
+
+function FretboardGeometry() {
+  return (
+    <svg
+      className={styles.fretboardGeometry}
+      viewBox={`0 0 ${frets.length} ${strings.length}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect width="1" height={strings.length} className={styles.openFret} />
+      {frets.slice(1).map((fret) => (
+        <line
+          key={fret}
+          x1={fret}
+          x2={fret}
+          y1={0}
+          y2={strings.length}
+          vectorEffect="non-scaling-stroke"
+          className={fret === 1 ? styles.nut : styles.fretWire}
+        />
+      ))}
+      {markers.map((fret) => {
+        const rows = fret % 12 === 0 ? [2, 4] : [3];
+        return (
+          <g key={fret} className={styles.inlay}>
+            {rows.map((row) => (
+              <circle key={row} cx={fret + 0.5} cy={row} r="0.075" />
+            ))}
+          </g>
+        );
+      })}
+      {strings.map(({ string }, row) => (
+        <line
+          key={string}
+          x1={0}
+          x2={frets.length}
+          y1={row + 0.5}
+          y2={row + 0.5}
+          strokeWidth={0.8 + row * 0.23}
+          vectorEffect="non-scaling-stroke"
+          className={styles.stringLine}
+        />
+      ))}
+    </svg>
+  );
+}
+
+export function Fretboard({ selected, onSelect }: FretboardProps) {
+  const board = useRef<HTMLDivElement>(null);
+
+  function moveSelection(string: number, fret: number) {
+    const position = strings[STANDARD_TUNING.length - 1 - string]?.positions[fret];
+    if (!position) return;
+
+    onSelect(position);
+    board.current
+      ?.querySelector<HTMLButtonElement>(`[data-string="${string}"][data-fret="${fret}"]`)
+      ?.focus();
+  }
+
+  return (
+    <div className={styles.fretboard} style={boardDimensions}>
+      <div className={styles.stringLabels} aria-hidden="true">
+        <span className={styles.stringLabelHeading}>Fret</span>
+        {strings.map(({ string, positions }) => (
+          <span key={string} className={styles.stringLabel}>
+            {positions[0].pitch.name}
+          </span>
+        ))}
+      </div>
+      <div className={styles.fretScroll}>
+        <div className={styles.fretSurface}>
+          <div className={styles.fretNumbers} aria-hidden="true">
+            {frets.map((fret) => (
+              <span key={fret}>{fret}</span>
+            ))}
+          </div>
+          <div
+            ref={board}
+            className={styles.fretPositions}
+            role="group"
+            aria-label="Fret positions"
+            aria-describedby="fretboard-keyboard"
+          >
+            <FretboardGeometry />
+            {strings.map(({ string, positions }) => (
+              <div key={string} className={styles.fretRow}>
+                {positions.map((position) => (
+                  <FretCell
+                    key={position.fret}
+                    position={position}
+                    selected={selected.string === string && selected.fret === position.fret}
+                    onSelect={onSelect}
+                    onMove={moveSelection}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

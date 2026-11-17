@@ -1,0 +1,339 @@
+.workspace {
+  min-height: 100dvh;
+  background: #f4f0e8;
+  color: #242e2a;
+  --panel: #fffcf6;
+  --panel-border: #e2dbcf;
+  --muted-ink: #5d655c;
+  --accent: #9b452d;
+  --page-gutter: clamp(1rem, 4vw, 3rem);
+}
+
+.banner {
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.bannerInner,
+.main {
+  max-width: 89rem;
+  margin-inline: auto;
+  padding-inline: var(--page-gutter);
+}
+
+.bannerInner {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 4rem;
+}
+
+.brandMark {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: 0.5rem;
+  background: #283831;
+  color: #f3ae88;
+}
+
+.brand {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.main {
+  padding-block: clamp(1.75rem, 4vw, 3.5rem) 3rem;
+}
+
+.title {
+  margin: 0 0 clamp(1.15rem, 3vw, 2.1rem);
+  font-family: Georgia, serif;
+  font-size: clamp(2.65rem, 5.6vw, 5.4rem);
+  font-weight: 400;
+  letter-spacing: -0.07em;
+  line-height: 0.98;
+}
+
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.panel {
+  min-width: 0;
+  padding: clamp(0.85rem, 2.25vw, 1.45rem);
+  border: 1px solid var(--panel-border);
+  border-radius: 1rem;
+  background: var(--panel);
+}
+
+.panelHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.85rem;
+  margin-bottom: 0.85rem;
+}
+
+.panelHeading h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.panelHeading p,
+.noteLocation,
+.keyboardHint {
+  color: var(--muted-ink);
+  font-size: 0.82rem;
+}
+
+.timeline {
+  display: grid;
+  grid-auto-columns: minmax(4.3rem, 1fr);
+  grid-auto-flow: column;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding: 0;
+  list-style: none;
+}
+
+.chord {
+  display: flex;
+  width: 100%;
+  height: auto;
+  min-height: 4.5rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.6rem;
+  padding: 0.45rem clamp(0.4rem, 1.5vw, 0.85rem);
+  border: 1px solid #e9e2d6;
+  border-radius: 0.65rem;
+  background: #f6f2ea;
+  color: #29342f;
+  text-align: left;
+}
+
+.chord:hover {
+  border-color: #c1b9a9;
+  background: #eee9dd;
+}
+
+.chord:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.chord[aria-current="step"] {
+  border-color: #be6746;
+  background: #f9e7da;
+}
+
+.chordSymbol {
+  font-family: Georgia, serif;
+  font-size: clamp(1.3rem, 3vw, 2.15rem);
+  font-weight: 400;
+  letter-spacing: -0.055em;
+}
+
+.chordState {
+  color: var(--muted-ink);
+  font-size: 0.7rem;
+  font-weight: 650;
+}
+
+.chord[aria-current="step"] .chordState {
+  color: var(--accent);
+}
+
+.selection {
+  display: flex;
+  min-height: 4.5rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pitch {
+  color: var(--accent);
+  font-family: Georgia, serif;
+  font-size: clamp(2.4rem, 4.2vw, 3.7rem);
+  letter-spacing: -0.08em;
+  line-height: 1;
+}
+
+.fretboard {
+  --fret-width: 2.75rem;
+  --string-height: 2.75rem;
+  --ruler-height: 2.25rem;
+  display: grid;
+  grid-template-columns: 2.65rem minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 0.7rem;
+  background: #26332c;
+  color: #f9f1df;
+}
+
+.stringLabels {
+  display: grid;
+  grid-template-rows: var(--ruler-height);
+  grid-auto-rows: var(--string-height);
+  border-right: 1px solid #566158;
+  background: #1d2924;
+}
+
+.stringLabel,
+.stringLabelHeading,
+.fretNumbers span {
+  display: grid;
+  place-items: center;
+}
+
+.stringLabel {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.stringLabelHeading,
+.fretNumbers {
+  color: #d5dbd0;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fretScroll {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: #818f82 #1d2924;
+}
+
+.fretSurface {
+  min-width: calc(var(--fret-count) * var(--fret-width));
+}
+
+.fretNumbers,
+.fretRow {
+  display: grid;
+  grid-template-columns: repeat(var(--fret-count), minmax(0, 1fr));
+}
+
+.fretNumbers {
+  height: var(--ruler-height);
+  border-bottom: 1px solid #566158;
+  background: #242f29;
+}
+
+.fretPositions {
+  position: relative;
+  background: #2b3a31;
+}
+
+.fretboardGeometry {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.openFret {
+  fill: #34433a;
+}
+
+.nut {
+  stroke: #c1c2ac;
+  stroke-width: 3px;
+}
+
+.fretWire {
+  stroke: #899587;
+  stroke-opacity: 0.46;
+}
+
+.stringLine {
+  stroke: #c8c8a9;
+  stroke-opacity: 0.62;
+}
+
+.inlay {
+  fill: #9bac94;
+  fill-opacity: 0.45;
+}
+
+.fretCell {
+  position: relative;
+  display: grid;
+  height: var(--string-height);
+  place-items: center;
+  cursor: pointer;
+}
+
+.fretCell:focus-visible {
+  z-index: 1;
+  outline: 2px solid #f8c09b;
+  outline-offset: -3px;
+}
+
+.fretNote {
+  display: grid;
+  min-width: 2rem;
+  height: 2rem;
+  place-items: center;
+  padding-inline: 0.15rem;
+  border-radius: 50%;
+  background: #dae2ce;
+  color: #202d26;
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0;
+}
+
+.fretCell:focus-visible .fretNote,
+.fretCell[aria-pressed="true"] .fretNote {
+  opacity: 1;
+}
+
+.fretCell[aria-pressed="true"] .fretNote {
+  background: #efab85;
+  box-shadow: 0 0 0 2px #2b3a31;
+}
+
+@media (hover: hover) {
+  .fretCell:hover .fretNote {
+    opacity: 1;
+  }
+}
+
+.keyboardHint {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 42rem) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chord {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.12rem;
+  }
+
+  .selection {
+    min-height: 2.6rem;
+  }
+
+  .instrument {
+    padding-inline: 0.65rem;
+  }
+
+  .instrument .panelHeading,
+  .keyboardHint {
+    margin-inline: 0.2rem;
+  }
+}
