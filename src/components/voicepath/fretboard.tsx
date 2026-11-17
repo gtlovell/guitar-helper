@@ -1,4 +1,5 @@
 import { type CSSProperties, type KeyboardEvent, useRef } from "react";
+import { type ChordAnalysis, inspectChordPitch } from "@/lib/music/chord";
 import {
   type FretPosition,
   getFretPosition,
@@ -25,20 +26,24 @@ const cursorOffsets = new Map([
 type FretboardProps = {
   range: FretRange;
   selected: FretPosition | null;
+  chord: ChordAnalysis | null;
   onSelect: (position: FretPosition) => void;
 };
 
 type FretCellProps = {
   position: FretPosition;
   selected: boolean;
+  chord: FretboardProps["chord"];
   tabStop: boolean;
   onSelect: FretboardProps["onSelect"];
   onMove: (string: number, fret: number) => void;
 };
 
-function FretCell({ position, selected, tabStop, onSelect, onMove }: FretCellProps) {
-  const pitch = `${position.pitch.name}${position.pitch.octave}`;
+function FretCell({ position, selected, chord, tabStop, onSelect, onMove }: FretCellProps) {
+  const { pitch, tone } = inspectChordPitch(position.pitch, chord);
+  const note = `${pitch.name}${pitch.octave}`;
   const stringName = STANDARD_TUNING[position.string].name;
+  const role = tone && chord ? `, ${tone.label} of ${chord.symbol}` : "";
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const offset = cursorOffsets.get(event.key);
@@ -54,14 +59,15 @@ function FretCell({ position, selected, tabStop, onSelect, onMove }: FretCellPro
       className={styles.fretCell}
       data-string={position.string}
       data-fret={position.fret}
-      aria-label={`${stringName} string, fret ${position.fret}, ${pitch}`}
+      data-tone={tone?.degree}
+      aria-label={`${stringName} string, fret ${position.fret}, ${note}${role}`}
       aria-pressed={selected}
       tabIndex={tabStop ? 0 : -1}
       onClick={() => onSelect(position)}
       onKeyDown={handleKeyDown}
     >
       <span className={styles.fretNote} aria-hidden="true">
-        {pitch}
+        {tone && !selected ? pitch.name : note}
       </span>
     </button>
   );
@@ -106,7 +112,7 @@ function FretboardGeometry({ range, frets }: { range: FretRange; frets: readonly
   );
 }
 
-export function Fretboard({ range, selected, onSelect }: FretboardProps) {
+export function Fretboard({ range, selected, chord, onSelect }: FretboardProps) {
   const board = useRef<HTMLDivElement>(null);
   const frets = getFrets(range);
   const boardDimensions = { "--fret-count": frets.length } as CSSProperties;
@@ -166,6 +172,7 @@ export function Fretboard({ range, selected, onSelect }: FretboardProps) {
                     key={fret}
                     position={positions[fret]}
                     selected={isSelected}
+                    chord={chord}
                     tabStop={selected ? isSelected : row === 0 && fret === range.first}
                     onSelect={onSelect}
                     onMove={moveSelection}

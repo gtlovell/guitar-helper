@@ -239,6 +239,53 @@
   line-height: 1;
 }
 
+.noteFacts {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.noteRole {
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.chordToneSummary,
+.chordToneSummary ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.chordToneSummary {
+  gap: 0.45rem 0.85rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.82rem;
+}
+
+.chordToneSummary > span {
+  font-weight: 650;
+}
+
+.chordToneSummary li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 1rem;
+  background: #edf0e7;
+}
+
+.chordToneSummary li[data-tone="1"] {
+  border-radius: 0.35rem;
+  background: #dee8d7;
+}
+
+.chordToneSummary li span {
+  color: var(--muted-ink);
+  font-size: 0.72rem;
+}
+
 .desktopFretControls,
 .phoneFretControls {
   margin-bottom: 0.7rem;
@@ -411,9 +458,15 @@
   opacity: 0;
 }
 
+.fretCell[data-tone] .fretNote,
 .fretCell:focus-visible .fretNote,
 .fretCell[aria-pressed="true"] .fretNote {
   opacity: 1;
+}
+
+.fretCell[data-tone="1"] .fretNote {
+  border-radius: 0.35rem;
+  background: #b9cdb0;
 }
 
 .fretCell[aria-pressed="true"] .fretNote {

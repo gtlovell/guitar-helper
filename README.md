@@ -32,4 +32,6 @@ On desktop, set the first and last visible frets. On a phone, use the arrows or 
 
 Edit the chord chart to try your own progression. For example, `| Dm7 G7 | Cmaj7 |` puts Dm7 and G7 two beats apart. The timeline keeps the last valid chart visible while you correct an error.
 
+Select a chord to highlight its tones across the fretboard. The selected-note readout shows its chord degree and uses the chord's spelling, such as B-flat in B-flat major.
+
 VoicePath's pitch calculation runs in TypeScript in the browser. Guitar-LM integration is a later roadmap item.

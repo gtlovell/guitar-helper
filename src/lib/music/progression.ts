@@ -1,3 +1,5 @@
+import { parseChordSymbol } from "./chord";
+
 export type ChordEvent = Readonly<{
   id: string;
   symbol: string;
@@ -25,7 +27,6 @@ type ParseResult =
   | { ok: true; events: readonly ParsedChordEvent[] }
   | { ok: false; diagnostic: ProgressionDiagnostic };
 
-const chordSymbol = /^[A-G][#b]?(?:maj7|m7|m|7)?$/;
 const beatAllocations = [[4], [2, 2], [2, 1, 1], [1, 1, 1, 1]];
 
 function invalidProgression(message: string, start: number, end: number): ParseResult {
@@ -64,8 +65,8 @@ export function parseProgression(input: string): ParseResult {
     let startBeat = (bar - 1) * BEATS_PER_BAR;
     for (const [position, token] of tokens.entries()) {
       const text = token[0];
-      const symbol = text.replaceAll("♯", "#").replaceAll("♭", "b");
-      if (!chordSymbol.test(symbol)) {
+      const chord = parseChordSymbol(text);
+      if (!chord) {
         return invalidProgression(
           `Unsupported chord “${text}” in bar ${bar}.`,
           offset + token.index,
@@ -74,7 +75,7 @@ export function parseProgression(input: string): ParseResult {
       }
 
       const durationBeats = durations[position];
-      events.push({ symbol, startBeat, durationBeats });
+      events.push({ symbol: chord.symbol, startBeat, durationBeats });
       startBeat += durationBeats;
     }
 

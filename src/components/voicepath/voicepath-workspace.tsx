@@ -2,11 +2,13 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { AudioLines } from "lucide-react";
-import { getFretPosition, STANDARD_TUNING } from "@/lib/music/fretboard";
+import { analyzeChord } from "@/lib/music/chord";
+import { getFretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible } from "@/lib/music/fret-window";
 import { editProgression, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
 import { Fretboard } from "./fretboard";
 import { FretWindowControls } from "./fret-window-controls";
+import { NoteDetails } from "./note-details";
 import { ProgressionEditor } from "./progression-editor";
 import { ProgressionTimeline } from "./progression-timeline";
 import styles from "./voicepath.module.css";
@@ -35,8 +37,8 @@ export function VoicePathWorkspace() {
   const phone = useSyncExternalStore(subscribeToPhoneLayout, usesPhoneLayout, initialPhoneLayout);
   const range = phone ? phoneRange : desktopRange;
   const visibleSelection = isFretVisible(range, selected.fret) ? selected : null;
-  const { name, octave } = selected.pitch;
-  const stringName = STANDARD_TUNING[selected.string].name;
+  const activeEvent = progression.events.find(({ id }) => id === progression.activeEventId);
+  const chord = activeEvent ? analyzeChord(activeEvent.symbol) : null;
 
   return (
     <div className={styles.workspace}>
@@ -70,25 +72,7 @@ export function VoicePathWorkspace() {
             />
           </section>
 
-          <section className={styles.panel} aria-labelledby="selected-note-title">
-            <div className={styles.panelHeading}>
-              <h2 id="selected-note-title">Selected note</h2>
-            </div>
-            <output className={styles.selection} aria-atomic="true">
-              {visibleSelection ? (
-                <>
-                  <span className={styles.pitch}>{name}{octave}</span>
-                  <span className={styles.noteLocation}>
-                    {stringName} string · Fret {selected.fret}
-                  </span>
-                </>
-              ) : (
-                <span className={styles.noteLocation}>
-                  Fret {selected.fret} is outside the visible range. Select a visible fret.
-                </span>
-              )}
-            </output>
-          </section>
+          <NoteDetails position={selected} visible={visibleSelection !== null} chord={chord} />
         </div>
 
         <section className={`${styles.panel} ${styles.instrument}`} aria-labelledby="fretboard-title">
@@ -96,12 +80,25 @@ export function VoicePathWorkspace() {
             <h2 id="fretboard-title">Fretboard</h2>
             <p>Standard tuning</p>
           </div>
+          {chord ? (
+            <div className={styles.chordToneSummary}>
+              <span id="chord-tones-title">{chord.symbol} chord tones</span>
+              <ul aria-labelledby="chord-tones-title">
+                {chord.tones.map((tone) => (
+                  <li key={tone.degree} data-tone={tone.degree}>
+                    <strong>{tone.name}</strong>
+                    <span>{tone.degree === "1" ? tone.label : tone.degree.replace("b", "♭")}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <FretWindowControls
             range={range}
             phone={phone}
             onChange={phone ? setPhoneRange : setDesktopRange}
           />
-          <Fretboard range={range} selected={visibleSelection} onSelect={setSelected} />
+          <Fretboard range={range} selected={visibleSelection} chord={chord} onSelect={setSelected} />
           <p className={styles.keyboardHint} id="fretboard-keyboard">
             Select a fret to identify its note. Use arrow keys to move within the visible range.
           </p>
