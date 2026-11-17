@@ -5,21 +5,21 @@ import styles from "./voicepath.module.css";
 type ProgressionTimelineProps = {
   events: readonly ChordEvent[];
   activeEventId: string;
+  upcomingEventId?: string;
   onSelect: (id: string) => void;
 };
 
 export function ProgressionTimeline({
   events,
   activeEventId,
+  upcomingEventId,
   onSelect,
 }: ProgressionTimelineProps) {
-  const activeIndex = events.findIndex((event) => event.id === activeEventId);
-
   return (
     <ol className={styles.timeline} aria-label="Progression chords">
-      {events.map((event, index) => {
+      {events.map((event) => {
         const isCurrent = event.id === activeEventId;
-        const isNext = activeIndex >= 0 && index === activeIndex + 1;
+        const isNext = event.id === upcomingEventId;
         const bar = Math.floor(event.startBeat / BEATS_PER_BAR) + 1;
         const beat = event.startBeat % BEATS_PER_BAR + 1;
 

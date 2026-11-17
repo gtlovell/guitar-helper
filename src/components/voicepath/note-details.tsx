@@ -1,17 +1,19 @@
-import { type ChordAnalysis, inspectChordPitch } from "@/lib/music/chord";
+import { type ChordTransition, inspectChordTransition } from "@/lib/music/chord";
 import { type FretPosition, STANDARD_TUNING } from "@/lib/music/fretboard";
 import styles from "./voicepath.module.css";
 
 type NoteDetailsProps = {
   position: FretPosition;
   visible: boolean;
-  chord: ChordAnalysis | null;
+  transition: ChordTransition;
 };
 
-export function NoteDetails({ position, visible, chord }: NoteDetailsProps) {
-  const { pitch, tone } = inspectChordPitch(position.pitch, chord);
+export function NoteDetails({ position, visible, transition }: NoteDetailsProps) {
+  const { current, upcoming, displayPitch } = inspectChordTransition(position.pitch, transition);
   const stringName = STANDARD_TUNING[position.string].name;
-  const role = chord && (tone ? `${tone.label} of ${chord.symbol}` : `Outside ${chord.symbol}`);
+  const role = transition.current && (current.tone
+    ? `${current.tone.label} of ${transition.current.symbol}`
+    : `Outside ${transition.current.symbol}`);
 
   return (
     <section className={styles.panel} aria-labelledby="selected-note-title">
@@ -21,12 +23,17 @@ export function NoteDetails({ position, visible, chord }: NoteDetailsProps) {
       <output className={styles.selection} aria-atomic="true">
         {visible ? (
           <>
-            <span className={styles.pitch}>{pitch.name}{pitch.octave}</span>
+            <span className={styles.pitch}>{displayPitch.name}{displayPitch.octave}</span>
             <span className={styles.noteFacts}>
               <span className={styles.noteLocation}>
                 {stringName} string · Fret {position.fret}
               </span>
               {role ? <span className={styles.noteRole}>{role}</span> : null}
+              {upcoming.tone && transition.upcoming ? (
+                <span className={styles.nextNoteRole}>
+                  Next · {upcoming.pitch.name}{upcoming.pitch.octave} · {upcoming.tone.label} of {transition.upcoming.symbol}
+                </span>
+              ) : null}
             </span>
           </>
         ) : (

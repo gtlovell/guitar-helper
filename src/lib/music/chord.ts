@@ -34,6 +34,11 @@ export type ChordAnalysis = Readonly<{
   tones: readonly ChordTone[];
 }>;
 
+export type ChordTransition = Readonly<{
+  current: ChordAnalysis | null;
+  upcoming: ChordAnalysis | null;
+}>;
+
 export function parseChordSymbol(input: string) {
   const symbol = input.replaceAll("♯", "#").replaceAll("♭", "b");
   const match = /^([A-G])([#b]?)(\S*)$/.exec(symbol);
@@ -83,4 +88,18 @@ export function inspectChordPitch(pitch: Pitch, chord: ChordAnalysis | null) {
   const octave = (pitch.midi - naturalPitchClasses[letter] - accidental) / 12 - 1;
 
   return { pitch: { ...pitch, name: tone.name, octave }, tone };
+}
+
+export function findCommonTones(current: ChordAnalysis, upcoming: ChordAnalysis) {
+  return current.tones.flatMap((tone) => {
+    const match = upcoming.tones.find((next) => next.pitchClass === tone.pitchClass);
+    return match ? [{ current: tone, upcoming: match }] : [];
+  });
+}
+
+export function inspectChordTransition(pitch: Pitch, transition: ChordTransition) {
+  const current = inspectChordPitch(pitch, transition.current);
+  const upcoming = inspectChordPitch(pitch, transition.upcoming);
+
+  return { current, upcoming, displayPitch: current.tone ? current.pitch : upcoming.pitch };
 }

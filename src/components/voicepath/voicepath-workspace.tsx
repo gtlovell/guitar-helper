@@ -7,6 +7,7 @@ import { getFretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible } from "@/lib/music/fret-window";
 import { editProgression, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
 import { Fretboard } from "./fretboard";
+import { FretboardLegend } from "./fretboard-legend";
 import { FretWindowControls } from "./fret-window-controls";
 import { NoteDetails } from "./note-details";
 import { ProgressionEditor } from "./progression-editor";
@@ -37,8 +38,13 @@ export function VoicePathWorkspace() {
   const phone = useSyncExternalStore(subscribeToPhoneLayout, usesPhoneLayout, initialPhoneLayout);
   const range = phone ? phoneRange : desktopRange;
   const visibleSelection = isFretVisible(range, selected.fret) ? selected : null;
-  const activeEvent = progression.events.find(({ id }) => id === progression.activeEventId);
-  const chord = activeEvent ? analyzeChord(activeEvent.symbol) : null;
+  const activeIndex = progression.events.findIndex(({ id }) => id === progression.activeEventId);
+  const activeEvent = progression.events[activeIndex];
+  const upcomingEvent = activeEvent ? progression.events[activeIndex + 1] : undefined;
+  const transition = {
+    current: activeEvent ? analyzeChord(activeEvent.symbol) : null,
+    upcoming: upcomingEvent ? analyzeChord(upcomingEvent.symbol) : null,
+  };
 
   return (
     <div className={styles.workspace}>
@@ -63,6 +69,7 @@ export function VoicePathWorkspace() {
             <ProgressionTimeline
               events={progression.events}
               activeEventId={progression.activeEventId}
+              upcomingEventId={upcomingEvent?.id}
               onSelect={(activeEventId) => setProgression((state) => ({ ...state, activeEventId }))}
             />
             <ProgressionEditor
@@ -72,7 +79,7 @@ export function VoicePathWorkspace() {
             />
           </section>
 
-          <NoteDetails position={selected} visible={visibleSelection !== null} chord={chord} />
+          <NoteDetails position={selected} visible={visibleSelection !== null} transition={transition} />
         </div>
 
         <section className={`${styles.panel} ${styles.instrument}`} aria-labelledby="fretboard-title">
@@ -80,25 +87,13 @@ export function VoicePathWorkspace() {
             <h2 id="fretboard-title">Fretboard</h2>
             <p>Standard tuning</p>
           </div>
-          {chord ? (
-            <div className={styles.chordToneSummary}>
-              <span id="chord-tones-title">{chord.symbol} chord tones</span>
-              <ul aria-labelledby="chord-tones-title">
-                {chord.tones.map((tone) => (
-                  <li key={tone.degree} data-tone={tone.degree}>
-                    <strong>{tone.name}</strong>
-                    <span>{tone.degree === "1" ? tone.label : tone.degree.replace("b", "♭")}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <FretboardLegend transition={transition} />
           <FretWindowControls
             range={range}
             phone={phone}
             onChange={phone ? setPhoneRange : setDesktopRange}
           />
-          <Fretboard range={range} selected={visibleSelection} chord={chord} onSelect={setSelected} />
+          <Fretboard range={range} selected={visibleSelection} transition={transition} onSelect={setSelected} />
           <p className={styles.keyboardHint} id="fretboard-keyboard">
             Select a fret to identify its note. Use arrow keys to move within the visible range.
           </p>

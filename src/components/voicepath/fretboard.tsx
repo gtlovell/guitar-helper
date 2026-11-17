@@ -1,5 +1,5 @@
 import { type CSSProperties, type KeyboardEvent, useRef } from "react";
-import { type ChordAnalysis, inspectChordPitch } from "@/lib/music/chord";
+import { type ChordTransition, inspectChordTransition } from "@/lib/music/chord";
 import {
   type FretPosition,
   getFretPosition,
@@ -26,24 +26,30 @@ const cursorOffsets = new Map([
 type FretboardProps = {
   range: FretRange;
   selected: FretPosition | null;
-  chord: ChordAnalysis | null;
+  transition: ChordTransition;
   onSelect: (position: FretPosition) => void;
 };
 
 type FretCellProps = {
   position: FretPosition;
   selected: boolean;
-  chord: FretboardProps["chord"];
+  transition: ChordTransition;
   tabStop: boolean;
   onSelect: FretboardProps["onSelect"];
   onMove: (string: number, fret: number) => void;
 };
 
-function FretCell({ position, selected, chord, tabStop, onSelect, onMove }: FretCellProps) {
-  const { pitch, tone } = inspectChordPitch(position.pitch, chord);
-  const note = `${pitch.name}${pitch.octave}`;
+function FretCell({ position, selected, transition, tabStop, onSelect, onMove }: FretCellProps) {
+  const { current, upcoming, displayPitch } = inspectChordTransition(position.pitch, transition);
+  const note = `${displayPitch.name}${displayPitch.octave}`;
+  const nextNote = `${upcoming.pitch.name}${upcoming.pitch.octave}`;
   const stringName = STANDARD_TUNING[position.string].name;
-  const role = tone && chord ? `, ${tone.label} of ${chord.symbol}` : "";
+  const role = current.tone && transition.current
+    ? `, ${current.tone.label} of ${transition.current.symbol}`
+    : "";
+  const nextRole = upcoming.tone && transition.upcoming
+    ? `, next ${nextNote !== note ? `${nextNote}, ` : ""}${upcoming.tone.label} of ${transition.upcoming.symbol}`
+    : "";
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const offset = cursorOffsets.get(event.key);
@@ -59,15 +65,16 @@ function FretCell({ position, selected, chord, tabStop, onSelect, onMove }: Fret
       className={styles.fretCell}
       data-string={position.string}
       data-fret={position.fret}
-      data-tone={tone?.degree}
-      aria-label={`${stringName} string, fret ${position.fret}, ${note}${role}`}
+      data-tone={current.tone?.degree}
+      data-upcoming-tone={upcoming.tone?.degree}
+      aria-label={`${stringName} string, fret ${position.fret}, ${note}${role}${nextRole}`}
       aria-pressed={selected}
       tabIndex={tabStop ? 0 : -1}
       onClick={() => onSelect(position)}
       onKeyDown={handleKeyDown}
     >
       <span className={styles.fretNote} aria-hidden="true">
-        {tone && !selected ? pitch.name : note}
+        {(current.tone || upcoming.tone) && !selected ? displayPitch.name : note}
       </span>
     </button>
   );
@@ -112,7 +119,7 @@ function FretboardGeometry({ range, frets }: { range: FretRange; frets: readonly
   );
 }
 
-export function Fretboard({ range, selected, chord, onSelect }: FretboardProps) {
+export function Fretboard({ range, selected, transition, onSelect }: FretboardProps) {
   const board = useRef<HTMLDivElement>(null);
   const frets = getFrets(range);
   const boardDimensions = { "--fret-count": frets.length } as CSSProperties;
@@ -172,7 +179,7 @@ export function Fretboard({ range, selected, chord, onSelect }: FretboardProps) 
                     key={fret}
                     position={positions[fret]}
                     selected={isSelected}
-                    chord={chord}
+                    transition={transition}
                     tabStop={selected ? isSelected : row === 0 && fret === range.first}
                     onSelect={onSelect}
                     onMove={moveSelection}

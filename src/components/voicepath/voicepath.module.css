@@ -241,12 +241,26 @@
 
 .noteFacts {
   display: grid;
+  min-width: 0;
   gap: 0.15rem;
 }
 
 .noteRole {
   font-size: 0.88rem;
   font-weight: 650;
+}
+
+.nextNoteRole {
+  color: #425e70;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.fretboardLegend {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.82rem;
 }
 
 .chordToneSummary,
@@ -259,12 +273,41 @@
 
 .chordToneSummary {
   gap: 0.45rem 0.85rem;
-  margin-bottom: 0.75rem;
-  font-size: 0.82rem;
 }
 
-.chordToneSummary > span {
+.legendLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   font-weight: 650;
+}
+
+.legendMarker {
+  display: inline-grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.23rem;
+  background: #2b3a31;
+}
+
+.legendMarker::before {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  background: #dae2ce;
+  content: "";
+}
+
+.legendMarker[data-layer="upcoming"]::before {
+  border: 1px solid #aad2e4;
+  background: transparent;
+}
+
+.legendMarker[data-layer="shared"]::before {
+  outline: 1px solid #aad2e4;
+  outline-offset: 1px;
 }
 
 .chordToneSummary li {
@@ -279,6 +322,11 @@
 .chordToneSummary li[data-tone="1"] {
   border-radius: 0.35rem;
   background: #dee8d7;
+}
+
+.chordToneSummary[data-layer="upcoming"] li {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #a5bfcd;
 }
 
 .chordToneSummary li span {
@@ -459,6 +507,7 @@
 }
 
 .fretCell[data-tone] .fretNote,
+.fretCell[data-upcoming-tone] .fretNote,
 .fretCell:focus-visible .fretNote,
 .fretCell[aria-pressed="true"] .fretNote {
   opacity: 1;
@@ -469,9 +518,30 @@
   background: #b9cdb0;
 }
 
+.fretCell[data-upcoming-tone]:not([data-tone]) .fretNote {
+  border: 1.5px solid #aad2e4;
+  background: #2b3a31;
+  color: #edf7fc;
+}
+
+.fretCell[data-upcoming-tone="1"]:not([data-tone]) .fretNote {
+  border-radius: 0.35rem;
+}
+
+.fretCell[data-tone][data-upcoming-tone] .fretNote {
+  width: min(1.8rem, calc(100% - 6px));
+  outline: 1px solid #aad2e4;
+  outline-offset: 2px;
+}
+
 .fretCell[aria-pressed="true"] .fretNote {
   background: #efab85;
   box-shadow: 0 0 0 2px #2b3a31;
+}
+
+.fretCell[data-upcoming-tone]:not([data-tone])[aria-pressed="true"] .fretNote {
+  border-color: #efab85;
+  color: #ffe1ca;
 }
 
 @media (hover: hover) {

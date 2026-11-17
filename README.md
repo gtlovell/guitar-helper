@@ -34,4 +34,6 @@ Edit the chord chart to try your own progression. For example, `| Dm7 G7 | Cmaj7
 
 Select a chord to highlight its tones across the fretboard. The selected-note readout shows its chord degree and uses the chord's spelling, such as B-flat in B-flat major.
 
+Filled markers show the current chord, outlined markers show the next chord, and a filled marker with an outer ring appears in both. Select a shared note to inspect both roles and spellings.
+
 VoicePath's pitch calculation runs in TypeScript in the browser. Guitar-LM integration is a later roadmap item.
