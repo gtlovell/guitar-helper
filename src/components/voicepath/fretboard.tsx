@@ -2,18 +2,17 @@ import { type CSSProperties, type KeyboardEvent, useRef } from "react";
 import {
   type FretPosition,
   getFretPosition,
-  LAST_FRET,
   STANDARD_TUNING,
 } from "@/lib/music/fretboard";
+import { type FretRange, FULL_FRET_RANGE, getFrets, isFretVisible } from "@/lib/music/fret-window";
 import styles from "./voicepath.module.css";
 
-const frets = Array.from({ length: LAST_FRET + 1 }, (_, fret) => fret);
-const boardDimensions = { "--fret-count": frets.length } as CSSProperties;
+const allFrets = getFrets(FULL_FRET_RANGE);
 const markers = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
 const strings = STANDARD_TUNING.map((tuning, string) => ({
   name: tuning.name,
   string,
-  positions: frets.map((fret) => getFretPosition(string, fret)),
+  positions: allFrets.map((fret) => getFretPosition(string, fret)),
 })).reverse();
 
 const cursorOffsets = new Map([
@@ -24,18 +23,20 @@ const cursorOffsets = new Map([
 ]);
 
 type FretboardProps = {
-  selected: FretPosition;
+  range: FretRange;
+  selected: FretPosition | null;
   onSelect: (position: FretPosition) => void;
 };
 
 type FretCellProps = {
   position: FretPosition;
   selected: boolean;
+  tabStop: boolean;
   onSelect: FretboardProps["onSelect"];
   onMove: (string: number, fret: number) => void;
 };
 
-function FretCell({ position, selected, onSelect, onMove }: FretCellProps) {
+function FretCell({ position, selected, tabStop, onSelect, onMove }: FretCellProps) {
   const pitch = `${position.pitch.name}${position.pitch.octave}`;
   const stringName = STANDARD_TUNING[position.string].name;
 
@@ -55,7 +56,7 @@ function FretCell({ position, selected, onSelect, onMove }: FretCellProps) {
       data-fret={position.fret}
       aria-label={`${stringName} string, fret ${position.fret}, ${pitch}`}
       aria-pressed={selected}
-      tabIndex={selected ? 0 : -1}
+      tabIndex={tabStop ? 0 : -1}
       onClick={() => onSelect(position)}
       onKeyDown={handleKeyDown}
     >
@@ -66,7 +67,7 @@ function FretCell({ position, selected, onSelect, onMove }: FretCellProps) {
   );
 }
 
-function FretboardGeometry() {
+function FretboardGeometry({ range, frets }: { range: FretRange; frets: readonly number[] }) {
   return (
     <svg
       className={styles.fretboardGeometry}
@@ -75,28 +76,20 @@ function FretboardGeometry() {
       aria-hidden="true"
       focusable="false"
     >
-      <rect width="1" height={strings.length} className={styles.openFret} />
+      {range.first === 0 ? (
+        <rect width="1" height={strings.length} className={styles.openFret} />
+      ) : null}
       {frets.slice(1).map((fret) => (
         <line
           key={fret}
-          x1={fret}
-          x2={fret}
+          x1={fret - range.first}
+          x2={fret - range.first}
           y1={0}
           y2={strings.length}
           vectorEffect="non-scaling-stroke"
           className={fret === 1 ? styles.nut : styles.fretWire}
         />
       ))}
-      {markers.map((fret) => {
-        const rows = fret % 12 === 0 ? [2, 4] : [3];
-        return (
-          <g key={fret} className={styles.inlay}>
-            {rows.map((row) => (
-              <circle key={row} cx={fret + 0.5} cy={row} r="0.075" />
-            ))}
-          </g>
-        );
-      })}
       {strings.map(({ string }, row) => (
         <line
           key={string}
@@ -113,10 +106,13 @@ function FretboardGeometry() {
   );
 }
 
-export function Fretboard({ selected, onSelect }: FretboardProps) {
+export function Fretboard({ range, selected, onSelect }: FretboardProps) {
   const board = useRef<HTMLDivElement>(null);
+  const frets = getFrets(range);
+  const boardDimensions = { "--fret-count": frets.length } as CSSProperties;
 
   function moveSelection(string: number, fret: number) {
+    if (!isFretVisible(range, fret)) return;
     const position = strings[STANDARD_TUNING.length - 1 - string]?.positions[fret];
     if (!position) return;
 
@@ -136,35 +132,48 @@ export function Fretboard({ selected, onSelect }: FretboardProps) {
           </span>
         ))}
       </div>
-      <div className={styles.fretScroll}>
-        <div className={styles.fretSurface}>
-          <div className={styles.fretNumbers} aria-hidden="true">
-            {frets.map((fret) => (
-              <span key={fret}>{fret}</span>
-            ))}
-          </div>
-          <div
-            ref={board}
-            className={styles.fretPositions}
-            role="group"
-            aria-label="Fret positions"
-            aria-describedby="fretboard-keyboard"
-          >
-            <FretboardGeometry />
-            {strings.map(({ string, positions }) => (
-              <div key={string} className={styles.fretRow}>
-                {positions.map((position) => (
+      <div>
+        <div className={styles.fretNumbers} aria-hidden="true">
+          {frets.map((fret) => <span key={fret}>{fret}</span>)}
+        </div>
+        <div
+          ref={board}
+          className={styles.fretPositions}
+          role="group"
+          aria-label="Fret positions"
+          aria-describedby="fretboard-keyboard"
+        >
+          <FretboardGeometry range={range} frets={frets} />
+          {markers.filter((fret) => isFretVisible(range, fret)).map((fret) => (
+            (fret % 12 === 0 ? [2, 4] : [3]).map((row) => (
+              <span
+                key={`${fret}-${row}`}
+                className={styles.inlay}
+                aria-hidden="true"
+                style={{
+                  left: `${((fret - range.first + 0.5) / frets.length) * 100}%`,
+                  top: `${(row / strings.length) * 100}%`,
+                }}
+              />
+            ))
+          ))}
+          {strings.map(({ string, positions }, row) => (
+            <div key={string} className={styles.fretRow}>
+              {frets.map((fret) => {
+                const isSelected = selected?.string === string && selected.fret === fret;
+                return (
                   <FretCell
-                    key={position.fret}
-                    position={position}
-                    selected={selected.string === string && selected.fret === position.fret}
+                    key={fret}
+                    position={positions[fret]}
+                    selected={isSelected}
+                    tabStop={selected ? isSelected : row === 0 && fret === range.first}
                     onSelect={onSelect}
                     onMove={moveSelection}
                   />
-                ))}
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </div>
+          ))}
         </div>
       </div>
     </div>
