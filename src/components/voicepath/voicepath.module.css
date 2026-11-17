@@ -554,6 +554,106 @@
   margin-top: 0.75rem;
 }
 
+.pathwayPanel {
+  margin-top: 0.75rem;
+}
+
+.pathwayGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.pathwayCard {
+  min-width: 0;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 0.65rem;
+  background: #f6f2ea;
+}
+
+.pathwayCardTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.55rem;
+}
+
+.pathwayCardTitle h3 {
+  color: var(--accent);
+  font-family: Georgia, serif;
+  font-size: 1.9rem;
+  letter-spacing: -0.06em;
+  line-height: 1.05;
+}
+
+.pathwayCardTitle span,
+.pathwayMotion span,
+.pathwayPosition,
+.pathwayAlternates li {
+  color: var(--muted-ink);
+  font-size: 0.82rem;
+}
+
+.pathwayMotion {
+  margin-top: 0.35rem;
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.pathwayMotion span {
+  font-weight: 400;
+}
+
+.pathwayPosition {
+  margin-top: 0.25rem;
+}
+
+.pathwayAlternates {
+  margin-top: 0.6rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--panel-border);
+}
+
+.pathwayAlternates summary,
+.morePathways > summary {
+  min-height: 1.5rem;
+  color: #394e43;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.pathwayAlternates summary:focus-visible,
+.morePathways > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pathwayAlternates ul {
+  display: grid;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+}
+
+.morePathways {
+  margin-top: 0.75rem;
+}
+
+.morePathways > .pathwayGrid {
+  margin-top: 0.6rem;
+}
+
+@media (max-width: 48rem) {
+  .pathwayGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 42rem) {
   .overview {
     grid-template-columns: minmax(0, 1fr);

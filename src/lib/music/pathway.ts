@@ -1,0 +1,112 @@
+import { type ChordTone, type ChordTransition, findCommonTones, inspectChordPitch } from "./chord";
+import { type FretPosition, type Pitch, getFretPosition, STANDARD_TUNING } from "./fretboard";
+import { type FretRange, getFrets, isFretVisible } from "./fret-window";
+
+type PathwayPosition = Readonly<{
+  position: FretPosition;
+  fretDelta: number;
+  stringDelta: number;
+  samePosition: boolean;
+}>;
+
+export type PathwayOption = Readonly<{
+  source: FretPosition;
+  sourceTone: ChordTone | null;
+  targetPitch: Pitch;
+  targetTone: ChordTone;
+  intervalSemitones: number;
+  sharedPitchClass: boolean;
+  positions: readonly [PathwayPosition, ...PathwayPosition[]];
+}>;
+
+const targetWeight = {
+  "1": 6,
+  b3: 5,
+  "3": 5,
+  "5": 2,
+  b7: 3,
+  "7": 3,
+} satisfies Record<ChordTone["degree"], number>;
+
+function positionEffort(position: PathwayPosition) {
+  return Math.abs(position.fretDelta) + 2 * Math.abs(position.stringDelta);
+}
+
+function musicalScore(option: PathwayOption) {
+  const distance = Math.abs(option.intervalSemitones);
+  return targetWeight[option.targetTone.degree] - 2 * distance - 2 * Math.floor(distance / 12);
+}
+
+export function rankPathways(
+  source: FretPosition,
+  { current, upcoming }: ChordTransition,
+  range: FretRange,
+): PathwayOption[] {
+  if (!upcoming || !isFretVisible(range, source.fret)) return [];
+
+  const sourceNote = inspectChordPitch(source.pitch, current);
+  const spelledSource = { ...source, pitch: sourceNote.pitch };
+  const shared = new Set(
+    current ? findCommonTones(current, upcoming).map(({ upcoming }) => upcoming.pitchClass) : [],
+  );
+  const groups = new Map<number, {
+    tone: ChordTone;
+    positions: [PathwayPosition, ...PathwayPosition[]];
+  }>();
+  const frets = getFrets(range);
+
+  for (let string = 0; string < STANDARD_TUNING.length; string += 1) {
+    for (const fret of frets) {
+      const position = getFretPosition(string, fret);
+      const { pitch, tone } = inspectChordPitch(position.pitch, upcoming);
+      if (!tone) continue;
+
+      const fretDelta = fret - source.fret;
+      const stringDelta = string - source.string;
+      const destination = {
+        position: { ...position, pitch },
+        fretDelta,
+        stringDelta,
+        samePosition: fretDelta === 0 && stringDelta === 0,
+      };
+      const group = groups.get(pitch.midi);
+      if (group) group.positions.push(destination);
+      else groups.set(pitch.midi, { tone, positions: [destination] });
+    }
+  }
+
+  const ranked = Array.from(groups.values(), ({ tone, positions }): PathwayOption => {
+    const targetPitch = positions[0].position.pitch;
+    positions.sort((a, b) =>
+      positionEffort(a) - positionEffort(b)
+      || Math.abs(a.stringDelta) - Math.abs(b.stringDelta)
+      || a.position.fret - b.position.fret
+      || a.position.string - b.position.string
+    );
+
+    return {
+      source: spelledSource,
+      sourceTone: sourceNote.tone,
+      targetPitch,
+      targetTone: tone,
+      intervalSemitones: targetPitch.midi - source.pitch.midi,
+      sharedPitchClass: shared.has(targetPitch.pitchClass),
+      positions,
+    };
+  }).sort((a, b) =>
+    musicalScore(b) - musicalScore(a)
+    || Math.abs(a.intervalSemitones) - Math.abs(b.intervalSemitones)
+    || a.targetPitch.midi - b.targetPitch.midi
+  );
+
+  // Surface different kinds of nearby motion without promoting a large leap for variety.
+  const directions = new Set<number>();
+  const featured = new Set(ranked.filter(({ intervalSemitones }) => {
+    const direction = Math.sign(intervalSemitones);
+    if (Math.abs(intervalSemitones) > 12 || directions.has(direction)) return false;
+    directions.add(direction);
+    return true;
+  }));
+
+  return [...featured, ...ranked.filter((option) => !featured.has(option))];
+}

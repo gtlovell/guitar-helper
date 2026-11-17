@@ -5,11 +5,13 @@ import { AudioLines } from "lucide-react";
 import { analyzeChord } from "@/lib/music/chord";
 import { getFretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible } from "@/lib/music/fret-window";
+import { rankPathways } from "@/lib/music/pathway";
 import { editProgression, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
 import { Fretboard } from "./fretboard";
 import { FretboardLegend } from "./fretboard-legend";
 import { FretWindowControls } from "./fret-window-controls";
 import { NoteDetails } from "./note-details";
+import { PathwayList } from "./pathway-list";
 import { ProgressionEditor } from "./progression-editor";
 import { ProgressionTimeline } from "./progression-timeline";
 import styles from "./voicepath.module.css";
@@ -45,6 +47,7 @@ export function VoicePathWorkspace() {
     current: activeEvent ? analyzeChord(activeEvent.symbol) : null,
     upcoming: upcomingEvent ? analyzeChord(upcomingEvent.symbol) : null,
   };
+  const pathways = visibleSelection ? rankPathways(visibleSelection, transition, range) : [];
 
   return (
     <div className={styles.workspace}>
@@ -98,6 +101,11 @@ export function VoicePathWorkspace() {
             Select a fret to identify its note. Use arrow keys to move within the visible range.
           </p>
         </section>
+        <PathwayList
+          options={pathways}
+          hasSource={visibleSelection !== null}
+          upcomingSymbol={transition.upcoming?.symbol}
+        />
       </main>
     </div>
   );
