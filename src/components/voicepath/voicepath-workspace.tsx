@@ -102,9 +102,10 @@ export function VoicePathWorkspace() {
           </p>
         </section>
         <PathwayList
+          key={`${activeEvent?.id}:${activeEvent?.symbol}:${upcomingEvent?.id}:${upcomingEvent?.symbol}:${selected.string}:${selected.fret}`}
           options={pathways}
           hasSource={visibleSelection !== null}
-          upcomingSymbol={transition.upcoming?.symbol}
+          transition={transition}
         />
       </main>
     </div>

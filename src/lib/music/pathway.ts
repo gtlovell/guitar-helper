@@ -2,7 +2,7 @@ import { type ChordTone, type ChordTransition, findCommonTones, inspectChordPitc
 import { type FretPosition, type Pitch, getFretPosition, STANDARD_TUNING } from "./fretboard";
 import { type FretRange, getFrets, isFretVisible } from "./fret-window";
 
-type PathwayPosition = Readonly<{
+export type PathwayPosition = Readonly<{
   position: FretPosition;
   fretDelta: number;
   stringDelta: number;
