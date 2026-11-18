@@ -1,12 +1,13 @@
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { BEATS_PER_BAR, type ChordEvent } from "@/lib/music/progression";
 import styles from "./voicepath.module.css";
 
 type ProgressionTimelineProps = {
   events: readonly ChordEvent[];
-  activeEventId: string;
+  activeEventId?: string;
   upcomingEventId?: string;
-  onSelect: (id: string) => void;
+  onSelect: (event: ChordEvent) => void;
 };
 
 export function ProgressionTimeline({
@@ -15,8 +16,20 @@ export function ProgressionTimeline({
   upcomingEventId,
   onSelect,
 }: ProgressionTimelineProps) {
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const timeline = list.current;
+    const active = timeline?.querySelector('[aria-current="step"]');
+    if (!timeline || !active) return;
+
+    const viewport = timeline.getBoundingClientRect();
+    const card = active.getBoundingClientRect();
+    if (card.left < viewport.left) timeline.scrollLeft += card.left - viewport.left;
+    else if (card.right > viewport.right) timeline.scrollLeft += card.right - viewport.right;
+  }, [activeEventId]);
+
   return (
-    <ol className={styles.timeline} aria-label="Progression chords">
+    <ol ref={list} className={styles.timeline} aria-label="Progression chords">
       {events.map((event) => {
         const isCurrent = event.id === activeEventId;
         const isNext = event.id === upcomingEventId;
@@ -31,7 +44,7 @@ export function ProgressionTimeline({
               className={styles.chord}
               data-event-id={event.id}
               aria-current={isCurrent ? "step" : undefined}
-              onClick={() => onSelect(event.id)}
+              onClick={() => onSelect(event)}
             >
               <span className={styles.chordSymbol}>{event.symbol}</span>
               {isCurrent || isNext ? (

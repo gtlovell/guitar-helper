@@ -135,3 +135,23 @@ it("reports unavailable audio and retries after a failed resume", async () => {
   audio.dispose();
   expect(context.close).toHaveBeenCalledTimes(1);
 });
+
+it("replaces timed backing and metronome sounds independently of an audition", async () => {
+  const { context } = useTestAudio();
+  const audio = createBrowserAudio();
+  await audio.preparePlayback();
+  audio.schedulePlayback([
+    { kind: "chord", chord: analyzeChord("G7")!, offset: 0, duration: 2 },
+    { kind: "click", accent: true, offset: 0.5 },
+  ]);
+  const [chordRoot, , , , click] = context.oscillators;
+  expect(click.frequency.setValueAtTime.mock.calls[0][0]).toBe(1320);
+  context.currentTime = 1.1;
+  await audio.playNote(69);
+  expect(chordRoot.stop).toHaveBeenCalledTimes(1);
+
+  audio.stopPlayback();
+  expect(chordRoot.stop.mock.lastCall?.[0]).toBeCloseTo(1.125);
+  expect(click.stop).toHaveBeenLastCalledWith(1.1);
+  expect(context.oscillators.at(-1)?.stop).toHaveBeenCalledTimes(1);
+});

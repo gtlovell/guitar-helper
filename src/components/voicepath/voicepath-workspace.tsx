@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AudioLines, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createBrowserAudio, type AuditionResult } from "@/lib/music/browser-audio";
-import { analyzeChord } from "@/lib/music/chord";
 import { getFretPosition, sameFret, type FretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible, type FretRange } from "@/lib/music/fret-window";
 import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway } from "@/lib/music/pathway";
-import { editProgression, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
+import { chordIndexAtBeat, compilePlayback } from "@/lib/music/playback";
+import { type ChordEvent, editProgression, STARTER_PROGRESSION, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
 import { AuditionButton } from "./audition-button";
 import { Fretboard } from "./fretboard";
 import { FretboardLegend } from "./fretboard-legend";
@@ -17,6 +17,8 @@ import { NoteDetails } from "./note-details";
 import { PathwayList } from "./pathway-list";
 import { ProgressionEditor } from "./progression-editor";
 import { ProgressionTimeline } from "./progression-timeline";
+import { TransportControls } from "./transport-controls";
+import { useTransport } from "./use-transport";
 import styles from "./voicepath.module.css";
 
 const phoneQuery = "(max-width: 48rem)";
@@ -49,13 +51,16 @@ export function VoicePathWorkspace() {
   useEffect(() => audio.dispose, [audio]);
   const range = phone ? phoneRange : desktopRange;
   const visibleSelection = isFretVisible(range, selected.fret) ? selected : null;
-  const activeIndex = progression.events.findIndex(({ id }) => id === progression.activeEventId);
-  const activeEvent = progression.events[activeIndex];
-  const upcomingEvent = activeEvent ? progression.events[activeIndex + 1] : undefined;
-  const currentChord = activeEvent ? analyzeChord(activeEvent.symbol) : null;
+  const plan = useMemo(() => compilePlayback(progression.events), [progression.events]);
+  const transport = useTransport({ plan, audio, muted: audioMuted, initialBeat: STARTER_PROGRESSION[1].startBeat,
+    onAudioUnavailable: setAudioUnavailable });
+  const activeIndex = chordIndexAtBeat(plan, transport.beat);
+  const activeEvent = plan.chords[activeIndex];
+  const upcomingEvent = plan.chords[activeIndex + 1];
+  const currentChord = activeEvent?.analysis ?? null;
   const transition = {
     current: currentChord,
-    upcoming: upcomingEvent ? analyzeChord(upcomingEvent.symbol) : null,
+    upcoming: upcomingEvent?.analysis ?? null,
   };
   const pathways = visibleSelection ? rankPathways(visibleSelection, transition, range) : [];
   const pathContext = [activeEvent?.id, activeEvent?.symbol, upcomingEvent?.id, upcomingEvent?.symbol, selected.string, selected.fret].join(":");
@@ -84,7 +89,8 @@ export function VoicePathWorkspace() {
 
   function toggleMute() {
     audio.stop();
-    setAudioMuted((muted) => !muted);
+    transport.refreshSound(audioMuted);
+    setAudioMuted(!audioMuted);
   }
 
   function selectFret(position: FretPosition) {
@@ -100,14 +106,20 @@ export function VoicePathWorkspace() {
     setPathChoice({ context: pathContext, position });
   }
 
-  function selectChord(activeEventId: string) {
+  function selectChord(event: ChordEvent) {
     audio.stop();
-    setProgression((state) => ({ ...state, activeEventId }));
+    transport.seek(event.startBeat);
   }
 
   function editChart(draft: string) {
-    audio.stop();
-    setProgression((state) => editProgression(state, draft));
+    const current = plan.chords[chordIndexAtBeat(plan, transport.readPosition())];
+    const next = editProgression({ ...progression, activeEventId: current?.id ?? progression.activeEventId }, draft);
+    if (next.events !== progression.events) {
+      audio.stop();
+      const cue = next.events.find(({ id }) => id === next.activeEventId) ?? next.events[0];
+      transport.seek(cue.startBeat);
+    }
+    setProgression(next);
   }
 
   function changeFretRange(nextRange: FretRange) {
@@ -154,9 +166,10 @@ export function VoicePathWorkspace() {
                 ) : null}
               </div>
             </div>
+            <TransportControls transport={transport} endBeat={plan.endBeat} />
             <ProgressionTimeline
               events={progression.events}
-              activeEventId={progression.activeEventId}
+              activeEventId={activeEvent?.id}
               upcomingEventId={upcomingEvent?.id}
               onSelect={selectChord}
             />

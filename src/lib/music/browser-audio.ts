@@ -1,4 +1,5 @@
 import type { ChordAnalysis } from "./chord";
+import type { PlaybackSound } from "./playback";
 
 const noteDuration = 0.42;
 const releaseDuration = 0.025;
@@ -10,7 +11,7 @@ type AudioEvent = {
 };
 
 type Voice = { oscillator: OscillatorNode; start: number; end: number };
-type Audition = { context: AudioContext; output: GainNode; voices: Set<Voice> };
+type AudioBatch = { context: AudioContext; output: GainNode; voices: Set<Voice> };
 export type AuditionResult = "started" | "unavailable" | "cancelled";
 
 function backingVoicing({ tones }: ChordAnalysis) {
@@ -19,14 +20,21 @@ function backingVoicing({ tones }: ChordAnalysis) {
   return tones.map(({ pitchClass }) => 48 + root + (pitchClass - root + 12) % 12);
 }
 
-function scheduleVoice({ context, output, voices }: Audition, midi: number, start: number, end: number, peak: number) {
+function createBatch(context: AudioContext): AudioBatch {
+  const output = context.createGain();
+  output.connect(context.destination);
+  return { context, output, voices: new Set() };
+}
+
+function scheduleVoice({ context, output, voices }: AudioBatch, frequency: number, start: number, end: number, peak: number) {
   const oscillator = context.createOscillator();
   const envelope = context.createGain();
+  const duration = end - start;
   oscillator.type = "triangle";
-  oscillator.frequency.setValueAtTime(440 * 2 ** ((midi - 69) / 12), start);
+  oscillator.frequency.setValueAtTime(frequency, start);
   envelope.gain.setValueAtTime(0, start);
-  envelope.gain.linearRampToValueAtTime(peak, start + 0.012);
-  envelope.gain.linearRampToValueAtTime(peak * 0.35, end - 0.06);
+  envelope.gain.linearRampToValueAtTime(peak, start + Math.min(0.012, duration / 4));
+  envelope.gain.linearRampToValueAtTime(peak * 0.35, end - Math.min(0.06, duration / 3));
   envelope.gain.linearRampToValueAtTime(0, end);
   oscillator.connect(envelope);
   envelope.connect(output);
@@ -42,49 +50,86 @@ function scheduleVoice({ context, output, voices }: Audition, midi: number, star
   oscillator.stop(end);
 }
 
+function scheduleNotes(batch: AudioBatch, notes: readonly number[], start: number, duration: number) {
+  for (const midi of notes) {
+    const frequency = 440 * 2 ** ((midi - 69) / 12);
+    scheduleVoice(batch, frequency, start, start + duration, 0.2 / notes.length);
+  }
+}
+
+function releaseBatch(batch: AudioBatch | null) {
+  if (!batch?.voices.size) return;
+
+  const now = batch.context.currentTime;
+  const releaseEnd = now + releaseDuration;
+  batch.output.gain.setValueAtTime(1, now);
+  batch.output.gain.linearRampToValueAtTime(0, releaseEnd);
+  for (const { oscillator, start, end } of batch.voices) {
+    if (start >= now) oscillator.stop(now);
+    else if (end > releaseEnd) oscillator.stop(releaseEnd);
+  }
+}
+
 export function createBrowserAudio() {
   let context: AudioContext | null = null;
-  let active: Audition | null = null;
+  let active: AudioBatch | null = null;
+  let playback: AudioBatch | null = null;
   let request = 0;
 
   function stop() {
     request += 1;
-    const audition = active;
+    releaseBatch(active);
     active = null;
-    if (!audition?.voices.size) return;
+  }
 
-    const now = audition.context.currentTime;
-    const releaseEnd = now + releaseDuration;
-    audition.output.gain.setValueAtTime(1, now);
-    audition.output.gain.linearRampToValueAtTime(0, releaseEnd);
-    for (const { oscillator, start, end } of audition.voices) {
-      if (start >= now) oscillator.stop(now);
-      else if (end > releaseEnd) oscillator.stop(releaseEnd);
+  function stopPlayback() {
+    releaseBatch(playback);
+    playback = null;
+  }
+
+  async function activate() {
+    if (typeof AudioContext === "undefined") return null;
+    if (!context || context.state === "closed") context = new AudioContext();
+    const audio = context;
+    if (audio.state !== "running") await audio.resume();
+    return audio.state === "running" ? audio : null;
+  }
+
+  async function preparePlayback() {
+    try {
+      return await activate() !== null;
+    } catch {
+      return false;
+    }
+  }
+
+  function schedulePlayback(sounds: readonly PlaybackSound[]) {
+    if (context?.state !== "running" || !sounds.length) return;
+
+    if (!playback?.voices.size || playback.context !== context) playback = createBatch(context);
+    const startTime = context.currentTime + 0.01;
+    for (const sound of sounds) {
+      const start = startTime + sound.offset;
+      if (sound.kind === "chord") {
+        scheduleNotes(playback, backingVoicing(sound.chord), start, sound.duration);
+      } else {
+        scheduleVoice(playback, sound.accent ? 1320 : 880, start, start + 0.055, 0.12);
+      }
     }
   }
 
   async function play(events: readonly AudioEvent[]): Promise<AuditionResult> {
     stop();
-    if (typeof AudioContext === "undefined") return "unavailable";
-
     const auditionRequest = request;
     try {
-      if (!context || context.state === "closed") context = new AudioContext();
-      const audio = context;
-      if (audio.state !== "running") await audio.resume();
+      const audio = await activate();
       if (auditionRequest !== request) return "cancelled";
-      if (audio.state !== "running") return "unavailable";
+      if (!audio) return "unavailable";
 
-      const output = audio.createGain();
-      output.connect(audio.destination);
-      const audition: Audition = { context: audio, output, voices: new Set() };
-      active = audition;
+      active = createBatch(audio);
       const startTime = audio.currentTime + 0.01;
       for (const { notes, offset, duration } of events) {
-        const start = startTime + offset;
-        for (const midi of notes) {
-          scheduleVoice(audition, midi, start, start + duration, 0.2 / notes.length);
-        }
+        scheduleNotes(active, notes, startTime + offset, duration);
       }
       return "started";
     } catch {
@@ -96,6 +141,7 @@ export function createBrowserAudio() {
 
   function dispose() {
     stop();
+    stopPlayback();
     if (context && context.state !== "closed") void context.close().catch(() => {});
     context = null;
   }
@@ -109,5 +155,9 @@ export function createBrowserAudio() {
     ]),
     stop,
     dispose,
+    preparePlayback,
+    schedulePlayback,
+    stopPlayback,
+    canSchedulePlayback: () => context?.state === "running",
   };
 }

@@ -109,6 +109,13 @@ export function editProgression(state: ProgressionState, draft: string): Progres
 
   const previous = state.events;
   const parsed = result.events;
+  if (previous.length === parsed.length && parsed.every(({ symbol, startBeat, durationBeats }, index) => {
+    const event = previous[index];
+    return symbol === event.symbol && startBeat === event.startBeat && durationBeats === event.durationBeats;
+  })) {
+    return { ...state, draft, diagnostic: null };
+  }
+
   let prefix = 0;
   let previousEnd = previous.length;
   let parsedEnd = parsed.length;
