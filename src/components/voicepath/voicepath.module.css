@@ -44,7 +44,7 @@
 }
 
 .audioControls,
-.progressionAudio {
+.panelControls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -61,7 +61,7 @@
   font-size: 0.8rem;
 }
 
-.audioButton {
+.compactButton {
   min-height: 2.25rem;
   border-color: #cfc8bb;
   background: var(--panel);
@@ -69,7 +69,7 @@
   cursor: pointer;
 }
 
-.audioButton:focus-visible {
+.compactButton:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -472,11 +472,27 @@
   background: #2b3a31;
 }
 
-.fretboardGeometry {
+.fretboardGeometry,
+.fretboardPaths {
   position: absolute;
   width: 100%;
   height: 100%;
   pointer-events: none;
+}
+
+.fretboardPath {
+  fill: none;
+  stroke: #c7e5dc;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+  opacity: 0.76;
+}
+
+.fretboardPath[data-selected] {
+  stroke: #ffc5a0;
+  stroke-width: 2.5;
+  stroke-dasharray: none;
+  opacity: 1;
 }
 
 .openFret {
@@ -540,7 +556,7 @@
 .fretCell[data-tone] .fretNote,
 .fretCell[data-upcoming-tone] .fretNote,
 .fretCell:focus-visible .fretNote,
-.fretCell[aria-pressed="true"] .fretNote {
+.fretCell[data-source] .fretNote {
   opacity: 1;
 }
 
@@ -570,9 +586,26 @@
   box-shadow: 0 0 0 2px #2b3a31;
 }
 
-.fretCell[data-upcoming-tone]:not([data-tone])[aria-pressed="true"] .fretNote {
+.fretCell[data-upcoming-tone]:not([data-tone])[data-source] .fretNote {
   border-color: #efab85;
   color: #ffe1ca;
+}
+
+.pathwayMarker {
+  position: absolute;
+  top: 0.32rem;
+  left: calc(50% + min(0.72rem, 24%));
+  width: 0.5rem;
+  aspect-ratio: 1;
+  transform: rotate(45deg);
+  border: 1px solid #e3f7ef;
+  background: #26332c;
+  pointer-events: none;
+}
+
+.fretCell[data-pathway="selected"] .pathwayMarker {
+  border-color: #fff0df;
+  background: #ffc5a0;
 }
 
 @media (hover: hover) {
@@ -607,6 +640,10 @@
   border: 1px solid var(--panel-border);
   border-radius: 0.65rem;
   background: #f6f2ea;
+}
+
+.pathwayCard[data-selected] {
+  border-color: #b7755a;
 }
 
 .pathwayCardTitle {
@@ -750,7 +787,7 @@
 }
 
 @media (max-width: 48rem) {
-  .audioButton {
+  .compactButton {
     min-height: 2.75rem;
   }
 

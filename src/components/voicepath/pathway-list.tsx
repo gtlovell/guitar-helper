@@ -1,11 +1,8 @@
-import { useState } from "react";
 import type { ChordTransition } from "@/lib/music/chord";
 import { type FretPosition, STANDARD_TUNING } from "@/lib/music/fretboard";
-import type { PathwayOption, PathwayPosition } from "@/lib/music/pathway";
+import { FEATURED_PATHWAY_COUNT, type PathwayOption, type PathwayPosition } from "@/lib/music/pathway";
 import { VoiceLeadingInspector } from "./voice-leading-inspector";
 import styles from "./voicepath.module.css";
-
-const featuredCount = 3;
 
 function fretLocation({ string, fret }: FretPosition) {
   return `${STANDARD_TUNING[string].name} string · Fret ${fret}`;
@@ -49,7 +46,7 @@ function PathwayRow({ option, selected, onSelect }: PathwayRowProps) {
   }
 
   return (
-    <li className={styles.pathwayCard}>
+    <li className={styles.pathwayCard} data-selected={option.positions.some((position) => position === selected) || undefined}>
       <div className={styles.pathwayCardTitle}>
         <h3>{pitchLabel}</h3>
         <span>{targetTone.label}</span>
@@ -77,33 +74,24 @@ function PathwayRow({ option, selected, onSelect }: PathwayRowProps) {
 
 type PathwayListProps = {
   options: readonly PathwayOption[];
+  selection: { option: PathwayOption; destination: PathwayPosition } | null;
   hasSource: boolean;
   transition: ChordTransition;
   audioMuted: boolean;
   onAudition: (source: number, target: number) => void;
-  onSelectionChange: () => void;
+  onSelect: (position: FretPosition) => void;
 };
 
-export function PathwayList({ options, hasSource, transition, audioMuted, onAudition, onSelectionChange }: PathwayListProps) {
-  const [choice, setChoice] = useState<FretPosition | null>(null);
+export function PathwayList({ options, selection, hasSource, transition, audioMuted, onAudition, onSelect }: PathwayListProps) {
   const { current, upcoming } = transition;
-  const featured = options.slice(0, featuredCount);
-  const remaining = options.slice(featuredCount);
-  const activeOption = options.find(({ targetPitch }) => targetPitch.midi === choice?.pitch.midi) ?? options[0];
-  const destination = activeOption?.positions.find(({ position }) =>
-    position.string === choice?.string && position.fret === choice?.fret
-  ) ?? activeOption?.positions[0];
+  const featured = options.slice(0, FEATURED_PATHWAY_COUNT);
+  const remaining = options.slice(FEATURED_PATHWAY_COUNT);
   let emptyMessage = "Move or widen the fret window to find a playable destination.";
   if (!upcoming) emptyMessage = "Select an earlier chord or add another chord to the chart.";
   else if (!hasSource) emptyMessage = "Select a starting note in the visible fret window.";
 
-  function selectPosition(position: FretPosition) {
-    onSelectionChange();
-    setChoice(position);
-  }
-
   function renderRow(option: PathwayOption) {
-    return <PathwayRow key={option.targetPitch.midi} option={option} selected={destination} onSelect={selectPosition} />;
+    return <PathwayRow key={option.targetPitch.midi} option={option} selected={selection?.destination} onSelect={onSelect} />;
   }
 
   return (
@@ -121,7 +109,7 @@ export function PathwayList({ options, hasSource, transition, audioMuted, onAudi
             {remaining.length ? (
               <details className={styles.morePathways}>
                 <summary>More destinations ({remaining.length})</summary>
-                <ol className={styles.pathwayGrid} aria-label="Other destinations" start={featuredCount + 1}>
+                <ol className={styles.pathwayGrid} aria-label="Other destinations" start={FEATURED_PATHWAY_COUNT + 1}>
                   {remaining.map(renderRow)}
                 </ol>
               </details>
@@ -131,10 +119,10 @@ export function PathwayList({ options, hasSource, transition, audioMuted, onAudi
           <p className={styles.pathwayPosition}>{emptyMessage}</p>
         )}
       </section>
-      {activeOption && destination && upcoming ? (
+      {selection && upcoming ? (
         <VoiceLeadingInspector
-          option={activeOption}
-          destination={destination}
+          option={selection.option}
+          destination={selection.destination}
           transition={{ current, upcoming }}
           audioMuted={audioMuted}
           onAudition={onAudition}

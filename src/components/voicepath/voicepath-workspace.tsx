@@ -5,9 +5,9 @@ import { AudioLines, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createBrowserAudio, type AuditionResult } from "@/lib/music/browser-audio";
 import { analyzeChord } from "@/lib/music/chord";
-import { getFretPosition, type FretPosition } from "@/lib/music/fretboard";
+import { getFretPosition, sameFret, type FretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible, type FretRange } from "@/lib/music/fret-window";
-import { rankPathways } from "@/lib/music/pathway";
+import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway } from "@/lib/music/pathway";
 import { editProgression, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
 import { AuditionButton } from "./audition-button";
 import { Fretboard } from "./fretboard";
@@ -38,6 +38,8 @@ function initialPhoneLayout() {
 export function VoicePathWorkspace() {
   const [progression, setProgression] = useState(STARTER_PROGRESSION_STATE);
   const [selected, setSelected] = useState(() => getFretPosition(3, 4));
+  const [pathChoice, setPathChoice] = useState<{ context: string; position: FretPosition } | null>(null);
+  const [pickingSource, setPickingSource] = useState(false);
   const [desktopRange, setDesktopRange] = useState(FULL_FRET_RANGE);
   const [phoneRange, setPhoneRange] = useState(() => getPhoneFretRange(0));
   const [audio] = useState(createBrowserAudio);
@@ -56,6 +58,13 @@ export function VoicePathWorkspace() {
     upcoming: upcomingEvent ? analyzeChord(upcomingEvent.symbol) : null,
   };
   const pathways = visibleSelection ? rankPathways(visibleSelection, transition, range) : [];
+  const pathContext = [activeEvent?.id, activeEvent?.symbol, upcomingEvent?.id, upcomingEvent?.symbol, selected.string, selected.fret].join(":");
+  const matchingChoice = pathChoice?.context === pathContext ? pathChoice.position : undefined;
+  if (pathChoice && !matchingChoice) setPathChoice(null);
+  const pathway = selectPathway(pathways, matchingChoice);
+  const target = pathway?.destination.position ?? null;
+  const destinations = pathways.slice(0, FEATURED_PATHWAY_COUNT).map(({ positions }) => positions[0].position);
+  if (target && !destinations.some((position) => sameFret(target, position))) destinations.push(target);
 
   function audition(play: () => Promise<AuditionResult>) {
     if (audioMuted) return;
@@ -80,7 +89,15 @@ export function VoicePathWorkspace() {
 
   function selectFret(position: FretPosition) {
     setSelected(position);
+    setPathChoice(null);
+    setPickingSource(false);
     auditionNote(position.pitch.midi);
+  }
+
+  function selectTarget(position: FretPosition) {
+    audio.stop();
+    setPickingSource(false);
+    setPathChoice({ context: pathContext, position });
   }
 
   function selectChord(activeEventId: string) {
@@ -111,7 +128,7 @@ export function VoicePathWorkspace() {
             <span className={styles.audioStatus} role="status">
               {audioUnavailable && !audioMuted ? "Audio unavailable" : ""}
             </span>
-            <Button type="button" variant="outline" className={styles.audioButton} onClick={toggleMute}>
+            <Button type="button" variant="outline" className={styles.compactButton} onClick={toggleMute}>
               {audioMuted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
               {audioMuted ? "Unmute audio" : "Mute audio"}
             </Button>
@@ -126,7 +143,7 @@ export function VoicePathWorkspace() {
           <section className={styles.panel} aria-labelledby="progression-title">
             <div className={styles.panelHeading}>
               <h2 id="progression-title">Chord progression</h2>
-              <div className={styles.progressionAudio}>
+              <div className={styles.panelControls}>
                 <p>4/4</p>
                 {currentChord ? (
                   <AuditionButton
@@ -162,7 +179,14 @@ export function VoicePathWorkspace() {
         <section className={`${styles.panel} ${styles.instrument}`} aria-labelledby="fretboard-title">
           <div className={styles.panelHeading}>
             <h2 id="fretboard-title">Fretboard</h2>
-            <p>Standard tuning</p>
+            <div className={styles.panelControls}>
+              <p>Standard tuning</p>
+              <Button type="button" variant="outline" className={styles.compactButton}
+                onClick={() => setPickingSource((picking) => !picking)}
+              >
+                {pickingSource ? "Cancel picking" : "Pick starting fret"}
+              </Button>
+            </div>
           </div>
           <FretboardLegend transition={transition} />
           <FretWindowControls
@@ -170,19 +194,23 @@ export function VoicePathWorkspace() {
             phone={phone}
             onChange={changeFretRange}
           />
-          <Fretboard range={range} selected={visibleSelection} transition={transition} onSelect={selectFret} />
+          <Fretboard range={range} selected={visibleSelection} destinations={destinations} target={target}
+            pickingSource={pickingSource} transition={transition} onSelect={selectFret} onSelectTarget={selectTarget}
+          />
           <p className={styles.keyboardHint} id="fretboard-keyboard">
-            Select a fret to identify its note. Use arrow keys to move within the visible range.
+            {pickingSource ? "Select any fret as the starting note." : "Select a diamond to inspect its pathway. Other frets set the starting note."}
+            {" "}Use arrow keys to focus a fret and Enter or Space to select it.
           </p>
         </section>
         <PathwayList
-          key={`${activeEvent?.id}:${activeEvent?.symbol}:${upcomingEvent?.id}:${upcomingEvent?.symbol}:${selected.string}:${selected.fret}`}
+          key={pathContext}
           options={pathways}
+          selection={pathway}
           hasSource={visibleSelection !== null}
           transition={transition}
           audioMuted={audioMuted}
           onAudition={auditionMove}
-          onSelectionChange={audio.stop}
+          onSelect={selectTarget}
         />
       </main>
     </div>

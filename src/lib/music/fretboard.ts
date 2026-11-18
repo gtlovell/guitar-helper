@@ -24,6 +24,10 @@ export type FretPosition = Readonly<{
   pitch: Pitch;
 }>;
 
+export function sameFret(a: FretPosition | null, b: FretPosition) {
+  return a?.string === b.string && a.fret === b.fret;
+}
+
 /** String indices follow the tuning from low E (0) to high E (5). */
 export function getFretPosition(string: number, fret: number): FretPosition {
   const tuning = STANDARD_TUNING[string];

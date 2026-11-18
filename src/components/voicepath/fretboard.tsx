@@ -1,11 +1,13 @@
-import { type CSSProperties, type KeyboardEvent, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, useRef, useState } from "react";
 import { type ChordTransition, inspectChordTransition } from "@/lib/music/chord";
 import {
   type FretPosition,
   getFretPosition,
+  sameFret,
   STANDARD_TUNING,
 } from "@/lib/music/fretboard";
 import { type FretRange, FULL_FRET_RANGE, getFrets, isFretVisible } from "@/lib/music/fret-window";
+import { FretboardPaths } from "./fretboard-paths";
 import styles from "./voicepath.module.css";
 
 const allFrets = getFrets(FULL_FRET_RANGE);
@@ -26,20 +28,26 @@ const cursorOffsets = new Map([
 type FretboardProps = {
   range: FretRange;
   selected: FretPosition | null;
+  destinations: readonly FretPosition[];
+  target: FretPosition | null;
+  pickingSource: boolean;
   transition: ChordTransition;
   onSelect: (position: FretPosition) => void;
+  onSelectTarget: (position: FretPosition) => void;
 };
 
 type FretCellProps = {
   position: FretPosition;
   selected: boolean;
+  target: "selected" | "available" | undefined;
   transition: ChordTransition;
   tabStop: boolean;
   onSelect: FretboardProps["onSelect"];
+  onFocus: FretboardProps["onSelect"];
   onMove: (string: number, fret: number) => void;
 };
 
-function FretCell({ position, selected, transition, tabStop, onSelect, onMove }: FretCellProps) {
+function FretCell({ position, selected, target, transition, tabStop, onSelect, onFocus, onMove }: FretCellProps) {
   const { current, upcoming, displayPitch } = inspectChordTransition(position.pitch, transition);
   const note = `${displayPitch.name}${displayPitch.octave}`;
   const nextNote = `${upcoming.pitch.name}${upcoming.pitch.octave}`;
@@ -50,6 +58,8 @@ function FretCell({ position, selected, transition, tabStop, onSelect, onMove }:
   const nextRole = upcoming.tone && transition.upcoming
     ? `, next ${nextNote !== note ? `${nextNote}, ` : ""}${upcoming.tone.label} of ${transition.upcoming.symbol}`
     : "";
+  const sourceLabel = selected ? ", starting fret" : "";
+  const targetLabel = target === "selected" ? ", selected pathway destination" : target ? ", pathway destination" : "";
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const offset = cursorOffsets.get(event.key);
@@ -67,15 +77,19 @@ function FretCell({ position, selected, transition, tabStop, onSelect, onMove }:
       data-fret={position.fret}
       data-tone={current.tone?.degree}
       data-upcoming-tone={upcoming.tone?.degree}
-      aria-label={`${stringName} string, fret ${position.fret}, ${note}${role}${nextRole}`}
-      aria-pressed={selected}
+      data-source={selected || undefined}
+      data-pathway={target}
+      aria-label={`${stringName} string, fret ${position.fret}, ${note}${role}${nextRole}${sourceLabel}${targetLabel}`}
+      aria-pressed={selected || target === "selected"}
       tabIndex={tabStop ? 0 : -1}
       onClick={() => onSelect(position)}
+      onFocus={() => onFocus(position)}
       onKeyDown={handleKeyDown}
     >
       <span className={styles.fretNote} aria-hidden="true">
-        {(current.tone || upcoming.tone) && !selected ? displayPitch.name : note}
+        {(current.tone || upcoming.tone) && !selected && target !== "selected" ? displayPitch.name : note}
       </span>
+      {target ? <span className={styles.pathwayMarker} aria-hidden="true" /> : null}
     </button>
   );
 }
@@ -119,17 +133,24 @@ function FretboardGeometry({ range, frets }: { range: FretRange; frets: readonly
   );
 }
 
-export function Fretboard({ range, selected, transition, onSelect }: FretboardProps) {
+export function Fretboard({ range, selected, destinations, target, pickingSource, transition, onSelect, onSelectTarget }: FretboardProps) {
   const board = useRef<HTMLDivElement>(null);
+  const [focused, setFocused] = useState<FretPosition | null>(null);
   const frets = getFrets(range);
   const boardDimensions = { "--fret-count": frets.length } as CSSProperties;
+  const tabPosition = focused && isFretVisible(range, focused.fret) ? focused : selected;
+
+  function activate(position: FretPosition) {
+    const destination = pickingSource ? undefined : destinations.find((candidate) => sameFret(candidate, position));
+    if (destination) onSelectTarget(destination);
+    else onSelect(position);
+  }
 
   function moveSelection(string: number, fret: number) {
     if (!isFretVisible(range, fret)) return;
     const position = strings[STANDARD_TUNING.length - 1 - string]?.positions[fret];
     if (!position) return;
 
-    onSelect(position);
     board.current
       ?.querySelector<HTMLButtonElement>(`[data-string="${string}"][data-fret="${fret}"]`)
       ?.focus();
@@ -157,6 +178,9 @@ export function Fretboard({ range, selected, transition, onSelect }: FretboardPr
           aria-describedby="fretboard-keyboard"
         >
           <FretboardGeometry range={range} frets={frets} />
+          {selected && !pickingSource && destinations.length ? (
+            <FretboardPaths range={range} source={selected} destinations={destinations} selected={target} />
+          ) : null}
           {markers.filter((fret) => isFretVisible(range, fret)).map((fret) => (
             (fret % 12 === 0 ? [2, 4] : [3]).map((row) => (
               <span
@@ -173,15 +197,18 @@ export function Fretboard({ range, selected, transition, onSelect }: FretboardPr
           {strings.map(({ string, positions }, row) => (
             <div key={string} className={styles.fretRow}>
               {frets.map((fret) => {
-                const isSelected = selected?.string === string && selected.fret === fret;
+                const position = positions[fret];
+                const isTarget = !pickingSource && destinations.some((candidate) => sameFret(candidate, position));
                 return (
                   <FretCell
                     key={fret}
-                    position={positions[fret]}
-                    selected={isSelected}
+                    position={position}
+                    selected={sameFret(selected, position)}
+                    target={isTarget ? sameFret(target, position) ? "selected" : "available" : undefined}
                     transition={transition}
-                    tabStop={selected ? isSelected : row === 0 && fret === range.first}
-                    onSelect={onSelect}
+                    tabStop={tabPosition ? sameFret(tabPosition, position) : row === 0 && fret === range.first}
+                    onSelect={activate}
+                    onFocus={setFocused}
                     onMove={moveSelection}
                   />
                 );

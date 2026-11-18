@@ -10,7 +10,7 @@ type AuditionButtonProps = {
 
 export function AuditionButton({ label, muted, onPlay }: AuditionButtonProps) {
   return (
-    <Button type="button" variant="outline" className={styles.audioButton} disabled={muted} onClick={onPlay}>
+    <Button type="button" variant="outline" className={styles.compactButton} disabled={muted} onClick={onPlay}>
       <Play aria-hidden="true" />
       {label}
     </Button>

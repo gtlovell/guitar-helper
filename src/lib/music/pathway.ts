@@ -19,6 +19,18 @@ export type PathwayOption = Readonly<{
   positions: readonly [PathwayPosition, ...PathwayPosition[]];
 }>;
 
+export const FEATURED_PATHWAY_COUNT = 3;
+
+export function selectPathway(options: readonly PathwayOption[], choice?: FretPosition) {
+  const option = options.find(({ targetPitch }) => targetPitch.midi === choice?.pitch.midi) ?? options[0];
+  if (!option) return null;
+
+  const destination = option.positions.find(({ position }) =>
+    position.string === choice?.string && position.fret === choice?.fret
+  ) ?? option.positions[0];
+  return { option, destination };
+}
+
 const targetWeight = {
   "1": 6,
   b3: 5,
