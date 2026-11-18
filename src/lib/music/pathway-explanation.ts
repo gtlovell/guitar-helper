@@ -1,32 +1,13 @@
-import { type ChordAnalysis, type ChordTransition, parseChordSymbol } from "./chord";
+import { type ChordAnalysis, type ChordTransition, classifyDominantResolution } from "./chord";
 import { type FretPosition, STANDARD_TUNING } from "./fretboard";
 import type { PathwayOption, PathwayPosition } from "./pathway";
 
 export type PathwayTransition = ChordTransition & { upcoming: ChordAnalysis };
 
-function dominantResolution(
-  { sourceTone, targetTone, intervalSemitones }: PathwayOption,
-  { current, upcoming }: PathwayTransition,
-) {
-  const dominant = current && parseChordSymbol(current.symbol);
-  const tonic = parseChordSymbol(upcoming.symbol);
-  if (dominant?.quality !== "7" || tonic?.rootPitchClass !== (dominant.rootPitchClass + 5) % 12) {
-    return "";
-  }
-
-  if (sourceTone?.degree === "3" && targetTone.degree === "1" && intervalSemitones === 1) {
-    return " The leading tone resolves to the root.";
-  }
-
-  if (sourceTone?.degree === "b7" && (
-    (targetTone.degree === "3" && intervalSemitones === -1)
-    || (targetTone.degree === "b3" && intervalSemitones === -2)
-  )) {
-    return " The dominant seventh resolves to the third.";
-  }
-
-  return "";
-}
+const resolutionCopy = {
+  "leading-tone": " The leading tone resolves to the root.",
+  seventh: " The dominant seventh resolves to the third.",
+};
 
 function fretLocation({ string, fret }: FretPosition) {
   const name = STANDARD_TUNING[string].name;
@@ -67,7 +48,8 @@ function explainMusicalEffect(option: PathwayOption, transition: PathwayTransiti
     ? intervalSemitones > 0 ? "an ascending half step (+1 semitone)" : "a descending half step (−1 semitone)"
     : `a move of ${size} semitones ${intervalSemitones > 0 ? "up" : "down"}`;
 
-  return `${sourceName} → ${targetName} is ${motion}, from ${from} to ${to}.${dominantResolution(option, transition)}`;
+  const resolution = classifyDominantResolution(transition, sourceTone?.degree, targetTone.degree, intervalSemitones);
+  return `${sourceName} → ${targetName} is ${motion}, from ${from} to ${to}.${resolution ? resolutionCopy[resolution] : ""}`;
 }
 
 export function explainPathway(option: PathwayOption, destination: PathwayPosition, transition: PathwayTransition) {

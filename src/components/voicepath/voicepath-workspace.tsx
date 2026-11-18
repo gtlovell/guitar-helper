@@ -4,12 +4,14 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AudioLines, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createBrowserAudio, type AuditionResult } from "@/lib/music/browser-audio";
-import { getFretPosition, sameFret, type FretPosition } from "@/lib/music/fretboard";
+import { sameFret, type FretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible, type FretRange } from "@/lib/music/fret-window";
 import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway } from "@/lib/music/pathway";
 import { chordIndexAtBeat, compilePlayback } from "@/lib/music/playback";
 import { type ChordEvent, editProgression, STARTER_PROGRESSION, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
+import { PROGRESSION_EXAMPLES, type ProgressionExample } from "@/lib/music/progression-examples";
 import { AuditionButton } from "./audition-button";
+import { ExamplePicker } from "./example-picker";
 import { Fretboard } from "./fretboard";
 import { FretboardLegend } from "./fretboard-legend";
 import { FretWindowControls } from "./fret-window-controls";
@@ -22,6 +24,7 @@ import { useTransport } from "./use-transport";
 import styles from "./voicepath.module.css";
 
 const phoneQuery = "(max-width: 48rem)";
+const starterExample = PROGRESSION_EXAMPLES[0];
 
 function subscribeToPhoneLayout(onChange: () => void) {
   const query = window.matchMedia(phoneQuery);
@@ -39,7 +42,7 @@ function initialPhoneLayout() {
 
 export function VoicePathWorkspace() {
   const [progression, setProgression] = useState(STARTER_PROGRESSION_STATE);
-  const [selected, setSelected] = useState(() => getFretPosition(3, 4));
+  const [selected, setSelected] = useState<FretPosition>(starterExample.source);
   const [pathChoice, setPathChoice] = useState<{ context: string; position: FretPosition } | null>(null);
   const [pickingSource, setPickingSource] = useState(false);
   const [desktopRange, setDesktopRange] = useState(FULL_FRET_RANGE);
@@ -52,7 +55,7 @@ export function VoicePathWorkspace() {
   const range = phone ? phoneRange : desktopRange;
   const visibleSelection = isFretVisible(range, selected.fret) ? selected : null;
   const plan = useMemo(() => compilePlayback(progression.events), [progression.events]);
-  const transport = useTransport({ plan, audio, muted: audioMuted, initialBeat: STARTER_PROGRESSION[1].startBeat,
+  const transport = useTransport({ plan, audio, muted: audioMuted, initialBeat: STARTER_PROGRESSION[starterExample.startingChordIndex].startBeat,
     onAudioUnavailable: setAudioUnavailable });
   const activeIndex = chordIndexAtBeat(plan, transport.beat);
   const activeEvent = plan.chords[activeIndex];
@@ -122,6 +125,19 @@ export function VoicePathWorkspace() {
     setProgression(next);
   }
 
+  function loadExample(example: ProgressionExample) {
+    const next = editProgression(progression, example.chart);
+    const chord = next.events[example.startingChordIndex];
+    audio.stop();
+    transport.cue(chord.startBeat);
+    setProgression({ ...next, activeEventId: chord.id });
+    setSelected(example.source);
+    setDesktopRange(FULL_FRET_RANGE);
+    setPhoneRange(getPhoneFretRange(0));
+    setPathChoice(null);
+    setPickingSource(false);
+  }
+
   function changeFretRange(nextRange: FretRange) {
     audio.stop();
     if (phone) setPhoneRange(nextRange);
@@ -173,6 +189,7 @@ export function VoicePathWorkspace() {
               upcomingEventId={upcomingEvent?.id}
               onSelect={selectChord}
             />
+            <ExamplePicker onLoad={loadExample} />
             <ProgressionEditor
               draft={progression.draft}
               diagnostic={progression.diagnostic}

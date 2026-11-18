@@ -97,6 +97,23 @@ export function findCommonTones(current: ChordAnalysis, upcoming: ChordAnalysis)
   });
 }
 
+export function classifyDominantResolution(
+  { current, upcoming }: ChordTransition,
+  source: ChordDegree | undefined,
+  target: ChordDegree,
+  interval: number,
+) {
+  const leadingTone = source === "3" && target === "1" && interval === 1;
+  const seventh = source === "b7" && ((target === "3" && interval === -1) || (target === "b3" && interval === -2));
+  if ((!leadingTone && !seventh) || !current || !upcoming) return null;
+
+  const dominant = parseChordSymbol(current.symbol);
+  const next = parseChordSymbol(upcoming.symbol);
+  if (dominant?.quality !== "7" || next?.rootPitchClass !== (dominant.rootPitchClass + 5) % 12) return null;
+
+  return leadingTone ? "leading-tone" : "seventh";
+}
+
 export function inspectChordTransition(pitch: Pitch, transition: ChordTransition) {
   const current = inspectChordPitch(pitch, transition.current);
   const upcoming = inspectChordPitch(pitch, transition.upcoming);

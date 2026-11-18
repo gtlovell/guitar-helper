@@ -113,6 +113,7 @@ export function useTransport({ plan, audio, muted, initialBeat, onAudioUnavailab
     readPosition,
     togglePlayback,
     seek,
+    cue: (position: number) => moveTo(position, false),
     stop: () => moveTo(0, false),
     changeTempo,
     toggleMetronome,

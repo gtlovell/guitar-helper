@@ -1,4 +1,4 @@
-import { type ChordTone, type ChordTransition, findCommonTones, inspectChordPitch } from "./chord";
+import { type ChordTone, type ChordTransition, classifyDominantResolution, findCommonTones, inspectChordPitch } from "./chord";
 import { type FretPosition, type Pitch, getFretPosition, STANDARD_TUNING } from "./fretboard";
 import { type FretRange, getFrets, isFretVisible } from "./fret-window";
 
@@ -39,21 +39,27 @@ const targetWeight = {
   b7: 3,
   "7": 3,
 } satisfies Record<ChordTone["degree"], number>;
+const maxFeaturedLeap = 7;
 
 function positionEffort(position: PathwayPosition) {
   return Math.abs(position.fretDelta) + 2 * Math.abs(position.stringDelta);
 }
 
-function musicalScore(option: PathwayOption) {
-  const distance = Math.abs(option.intervalSemitones);
-  return targetWeight[option.targetTone.degree] - 2 * distance - 2 * Math.floor(distance / 12);
+function musicalScore({ sourceTone, targetTone, intervalSemitones, sharedPitchClass }: PathwayOption, transition: ChordTransition) {
+  const distance = Math.abs(intervalSemitones);
+  const registerPenalty = 4 * Math.floor(distance / 12);
+  const resolution = classifyDominantResolution(transition, sourceTone?.degree, targetTone.degree, intervalSemitones);
+  const resolutionBonus = resolution ? 5 : 0;
+  const commonToneBonus = distance === 0 && sharedPitchClass ? 3 : 0;
+  return targetWeight[targetTone.degree] + resolutionBonus + commonToneBonus - 2 * distance - registerPenalty;
 }
 
 export function rankPathways(
   source: FretPosition,
-  { current, upcoming }: ChordTransition,
+  transition: ChordTransition,
   range: FretRange,
 ): PathwayOption[] {
+  const { current, upcoming } = transition;
   if (!upcoming || !isFretVisible(range, source.fret)) return [];
 
   const sourceNote = inspectChordPitch(source.pitch, current);
@@ -106,7 +112,7 @@ export function rankPathways(
       positions,
     };
   }).sort((a, b) =>
-    musicalScore(b) - musicalScore(a)
+    musicalScore(b, transition) - musicalScore(a, transition)
     || Math.abs(a.intervalSemitones) - Math.abs(b.intervalSemitones)
     || a.targetPitch.midi - b.targetPitch.midi
   );
@@ -115,7 +121,7 @@ export function rankPathways(
   const directions = new Set<number>();
   const featured = new Set(ranked.filter(({ intervalSemitones }) => {
     const direction = Math.sign(intervalSemitones);
-    if (Math.abs(intervalSemitones) > 12 || directions.has(direction)) return false;
+    if (Math.abs(intervalSemitones) > maxFeaturedLeap || directions.has(direction)) return false;
     directions.add(direction);
     return true;
   }));

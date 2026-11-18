@@ -456,6 +456,21 @@
   outline-offset: 1px;
 }
 
+.examplePicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  margin-top: 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.examplePicker select {
+  max-width: 100%;
+  font-weight: 400;
+}
+
 .phoneFretControls {
   display: grid;
   grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem;
@@ -839,7 +854,8 @@
 }
 
 @media (max-width: 48rem) {
-  .compactButton {
+  .compactButton,
+  .examplePicker select {
     min-height: 2.75rem;
   }
 
