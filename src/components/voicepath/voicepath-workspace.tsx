@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
-import { AudioLines } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { AudioLines, Volume2, VolumeX } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { createBrowserAudio, type AuditionResult } from "@/lib/music/browser-audio";
 import { analyzeChord } from "@/lib/music/chord";
-import { getFretPosition } from "@/lib/music/fretboard";
-import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible } from "@/lib/music/fret-window";
+import { getFretPosition, type FretPosition } from "@/lib/music/fretboard";
+import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible, type FretRange } from "@/lib/music/fret-window";
 import { rankPathways } from "@/lib/music/pathway";
 import { editProgression, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
+import { AuditionButton } from "./audition-button";
 import { Fretboard } from "./fretboard";
 import { FretboardLegend } from "./fretboard-legend";
 import { FretWindowControls } from "./fret-window-controls";
@@ -37,17 +40,64 @@ export function VoicePathWorkspace() {
   const [selected, setSelected] = useState(() => getFretPosition(3, 4));
   const [desktopRange, setDesktopRange] = useState(FULL_FRET_RANGE);
   const [phoneRange, setPhoneRange] = useState(() => getPhoneFretRange(0));
+  const [audio] = useState(createBrowserAudio);
+  const [audioMuted, setAudioMuted] = useState(false);
+  const [audioUnavailable, setAudioUnavailable] = useState(false);
   const phone = useSyncExternalStore(subscribeToPhoneLayout, usesPhoneLayout, initialPhoneLayout);
+  useEffect(() => audio.dispose, [audio]);
   const range = phone ? phoneRange : desktopRange;
   const visibleSelection = isFretVisible(range, selected.fret) ? selected : null;
   const activeIndex = progression.events.findIndex(({ id }) => id === progression.activeEventId);
   const activeEvent = progression.events[activeIndex];
   const upcomingEvent = activeEvent ? progression.events[activeIndex + 1] : undefined;
+  const currentChord = activeEvent ? analyzeChord(activeEvent.symbol) : null;
   const transition = {
-    current: activeEvent ? analyzeChord(activeEvent.symbol) : null,
+    current: currentChord,
     upcoming: upcomingEvent ? analyzeChord(upcomingEvent.symbol) : null,
   };
   const pathways = visibleSelection ? rankPathways(visibleSelection, transition, range) : [];
+
+  function audition(play: () => Promise<AuditionResult>) {
+    if (audioMuted) return;
+
+    void play().then((result) => {
+      if (result !== "cancelled") setAudioUnavailable(result === "unavailable");
+    });
+  }
+
+  function auditionNote(midi: number) {
+    audition(() => audio.playNote(midi));
+  }
+
+  function auditionMove(source: number, target: number) {
+    audition(() => audio.playMove(source, target));
+  }
+
+  function toggleMute() {
+    audio.stop();
+    setAudioMuted((muted) => !muted);
+  }
+
+  function selectFret(position: FretPosition) {
+    setSelected(position);
+    auditionNote(position.pitch.midi);
+  }
+
+  function selectChord(activeEventId: string) {
+    audio.stop();
+    setProgression((state) => ({ ...state, activeEventId }));
+  }
+
+  function editChart(draft: string) {
+    audio.stop();
+    setProgression((state) => editProgression(state, draft));
+  }
+
+  function changeFretRange(nextRange: FretRange) {
+    audio.stop();
+    if (phone) setPhoneRange(nextRange);
+    else setDesktopRange(nextRange);
+  }
 
   return (
     <div className={styles.workspace}>
@@ -57,6 +107,15 @@ export function VoicePathWorkspace() {
             <AudioLines size={20} strokeWidth={1.75} />
           </span>
           <span className={styles.brand}>VoicePath</span>
+          <div className={styles.audioControls}>
+            <span className={styles.audioStatus} role="status">
+              {audioUnavailable && !audioMuted ? "Audio unavailable" : ""}
+            </span>
+            <Button type="button" variant="outline" className={styles.audioButton} onClick={toggleMute}>
+              {audioMuted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+              {audioMuted ? "Unmute audio" : "Mute audio"}
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -67,22 +126,37 @@ export function VoicePathWorkspace() {
           <section className={styles.panel} aria-labelledby="progression-title">
             <div className={styles.panelHeading}>
               <h2 id="progression-title">Chord progression</h2>
-              <p>4/4</p>
+              <div className={styles.progressionAudio}>
+                <p>4/4</p>
+                {currentChord ? (
+                  <AuditionButton
+                    label={`Play ${currentChord.symbol}`}
+                    muted={audioMuted}
+                    onPlay={() => audition(() => audio.playChord(currentChord))}
+                  />
+                ) : null}
+              </div>
             </div>
             <ProgressionTimeline
               events={progression.events}
               activeEventId={progression.activeEventId}
               upcomingEventId={upcomingEvent?.id}
-              onSelect={(activeEventId) => setProgression((state) => ({ ...state, activeEventId }))}
+              onSelect={selectChord}
             />
             <ProgressionEditor
               draft={progression.draft}
               diagnostic={progression.diagnostic}
-              onEdit={(draft) => setProgression((state) => editProgression(state, draft))}
+              onEdit={editChart}
             />
           </section>
 
-          <NoteDetails position={selected} visible={visibleSelection !== null} transition={transition} />
+          <NoteDetails
+            position={selected}
+            visible={visibleSelection !== null}
+            transition={transition}
+            audioMuted={audioMuted}
+            onAudition={auditionNote}
+          />
         </div>
 
         <section className={`${styles.panel} ${styles.instrument}`} aria-labelledby="fretboard-title">
@@ -94,9 +168,9 @@ export function VoicePathWorkspace() {
           <FretWindowControls
             range={range}
             phone={phone}
-            onChange={phone ? setPhoneRange : setDesktopRange}
+            onChange={changeFretRange}
           />
-          <Fretboard range={range} selected={visibleSelection} transition={transition} onSelect={setSelected} />
+          <Fretboard range={range} selected={visibleSelection} transition={transition} onSelect={selectFret} />
           <p className={styles.keyboardHint} id="fretboard-keyboard">
             Select a fret to identify its note. Use arrow keys to move within the visible range.
           </p>
@@ -106,6 +180,9 @@ export function VoicePathWorkspace() {
           options={pathways}
           hasSource={visibleSelection !== null}
           transition={transition}
+          audioMuted={audioMuted}
+          onAudition={auditionMove}
+          onSelectionChange={audio.stop}
         />
       </main>
     </div>

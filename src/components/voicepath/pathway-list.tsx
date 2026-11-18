@@ -79,9 +79,12 @@ type PathwayListProps = {
   options: readonly PathwayOption[];
   hasSource: boolean;
   transition: ChordTransition;
+  audioMuted: boolean;
+  onAudition: (source: number, target: number) => void;
+  onSelectionChange: () => void;
 };
 
-export function PathwayList({ options, hasSource, transition }: PathwayListProps) {
+export function PathwayList({ options, hasSource, transition, audioMuted, onAudition, onSelectionChange }: PathwayListProps) {
   const [choice, setChoice] = useState<FretPosition | null>(null);
   const { current, upcoming } = transition;
   const featured = options.slice(0, featuredCount);
@@ -94,8 +97,13 @@ export function PathwayList({ options, hasSource, transition }: PathwayListProps
   if (!upcoming) emptyMessage = "Select an earlier chord or add another chord to the chart.";
   else if (!hasSource) emptyMessage = "Select a starting note in the visible fret window.";
 
+  function selectPosition(position: FretPosition) {
+    onSelectionChange();
+    setChoice(position);
+  }
+
   function renderRow(option: PathwayOption) {
-    return <PathwayRow key={option.targetPitch.midi} option={option} selected={destination} onSelect={setChoice} />;
+    return <PathwayRow key={option.targetPitch.midi} option={option} selected={destination} onSelect={selectPosition} />;
   }
 
   return (
@@ -124,7 +132,13 @@ export function PathwayList({ options, hasSource, transition }: PathwayListProps
         )}
       </section>
       {activeOption && destination && upcoming ? (
-        <VoiceLeadingInspector option={activeOption} destination={destination} transition={{ current, upcoming }} />
+        <VoiceLeadingInspector
+          option={activeOption}
+          destination={destination}
+          transition={{ current, upcoming }}
+          audioMuted={audioMuted}
+          onAudition={onAudition}
+        />
       ) : null}
     </div>
   );

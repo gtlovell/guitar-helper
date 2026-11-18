@@ -1,14 +1,17 @@
 import type { PathwayOption, PathwayPosition } from "@/lib/music/pathway";
 import { explainPathway, type PathwayTransition } from "@/lib/music/pathway-explanation";
+import { AuditionButton } from "./audition-button";
 import styles from "./voicepath.module.css";
 
 type VoiceLeadingInspectorProps = {
   option: PathwayOption;
   destination: PathwayPosition;
   transition: PathwayTransition;
+  audioMuted: boolean;
+  onAudition: (source: number, target: number) => void;
 };
 
-export function VoiceLeadingInspector({ option, destination, transition }: VoiceLeadingInspectorProps) {
+export function VoiceLeadingInspector({ option, destination, transition, audioMuted, onAudition }: VoiceLeadingInspectorProps) {
   const { musical, fretboard } = explainPathway(option, destination, transition);
   const source = option.source.pitch;
   const target = option.targetPitch;
@@ -17,6 +20,7 @@ export function VoiceLeadingInspector({ option, destination, transition }: Voice
     <section className={`${styles.panel} ${styles.inspector}`} aria-labelledby="inspector-title">
       <div className={styles.panelHeading}>
         <h2 id="inspector-title">Voice-leading inspector</h2>
+        <AuditionButton label="Play move" muted={audioMuted} onPlay={() => onAudition(source.midi, target.midi)} />
       </div>
       <p className={styles.inspectorPitch}>
         {source.name}{source.octave} → {target.name}{target.octave}
