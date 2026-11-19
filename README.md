@@ -16,13 +16,12 @@ Open [http://localhost:3000](http://localhost:3000). The home route is in `src/a
 ## Checks
 
 ```bash
-npm run lint
-npm run typecheck
-npm test
-npm run build
+npm ci
+npx playwright install chromium
+npm run validate
 ```
 
-Run `npm start` to serve the production build locally.
+`npm run validate` runs lint, type checking, unit tests, and a production build, then serves that build for the desktop and phone Playwright projects. After a build, use `npm run test:e2e` to rerun just the browser tests or `npm start` to serve it locally.
 
 ## Starter fretboard
 
