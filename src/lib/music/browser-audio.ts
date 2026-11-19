@@ -4,15 +4,10 @@ import type { PlaybackSound } from "./playback";
 const noteDuration = 0.42;
 const releaseDuration = 0.025;
 
-type AudioEvent = {
-  notes: readonly number[];
-  offset: number;
-  duration: number;
-};
-
 type Voice = { oscillator: OscillatorNode; start: number; end: number };
 type AudioBatch = { context: AudioContext; output: GainNode; voices: Set<Voice> };
 export type AuditionResult = "started" | "unavailable" | "cancelled";
+type AuditionStart = { status: "started"; elapsed: () => number } | { status: "unavailable" | "cancelled" };
 
 function backingVoicing({ tones }: ChordAnalysis) {
   const root = tones[0].pitchClass;
@@ -54,6 +49,19 @@ function scheduleNotes(batch: AudioBatch, notes: readonly number[], start: numbe
   for (const midi of notes) {
     const frequency = 440 * 2 ** ((midi - 69) / 12);
     scheduleVoice(batch, frequency, start, start + duration, 0.2 / notes.length);
+  }
+}
+
+function scheduleSounds(batch: AudioBatch, sounds: readonly PlaybackSound[], startTime: number) {
+  for (const sound of sounds) {
+    const start = startTime + sound.offset;
+    if (sound.kind === "chord") {
+      scheduleNotes(batch, backingVoicing(sound.chord), start, sound.duration);
+    } else if (sound.kind === "note") {
+      scheduleNotes(batch, [sound.midi], start, sound.duration);
+    } else {
+      scheduleVoice(batch, sound.accent ? 1320 : 880, start, start + 0.055, 0.12);
+    }
   }
 }
 
@@ -107,36 +115,30 @@ export function createBrowserAudio() {
     if (context?.state !== "running" || !sounds.length) return;
 
     if (!playback?.voices.size || playback.context !== context) playback = createBatch(context);
-    const startTime = context.currentTime + 0.01;
-    for (const sound of sounds) {
-      const start = startTime + sound.offset;
-      if (sound.kind === "chord") {
-        scheduleNotes(playback, backingVoicing(sound.chord), start, sound.duration);
-      } else {
-        scheduleVoice(playback, sound.accent ? 1320 : 880, start, start + 0.055, 0.12);
-      }
-    }
+    scheduleSounds(playback, sounds, context.currentTime + 0.01);
   }
 
-  async function play(events: readonly AudioEvent[]): Promise<AuditionResult> {
+  async function startAudition(sounds: readonly PlaybackSound[]): Promise<AuditionStart> {
     stop();
     const auditionRequest = request;
     try {
       const audio = await activate();
-      if (auditionRequest !== request) return "cancelled";
-      if (!audio) return "unavailable";
+      if (auditionRequest !== request) return { status: "cancelled" };
+      if (!audio) return { status: "unavailable" };
 
       active = createBatch(audio);
       const startTime = audio.currentTime + 0.01;
-      for (const { notes, offset, duration } of events) {
-        scheduleNotes(active, notes, startTime + offset, duration);
-      }
-      return "started";
+      scheduleSounds(active, sounds, startTime);
+      return { status: "started", elapsed: () => Math.max(0, audio.currentTime - startTime) };
     } catch {
-      if (auditionRequest !== request) return "cancelled";
+      if (auditionRequest !== request) return { status: "cancelled" };
       stop();
-      return "unavailable";
+      return { status: "unavailable" };
     }
+  }
+
+  async function play(sounds: readonly PlaybackSound[]): Promise<AuditionResult> {
+    return (await startAudition(sounds)).status;
   }
 
   function dispose() {
@@ -147,12 +149,13 @@ export function createBrowserAudio() {
   }
 
   return {
-    playNote: (midi: number) => play([{ notes: [midi], offset: 0, duration: noteDuration }]),
-    playChord: (chord: ChordAnalysis) => play([{ notes: backingVoicing(chord), offset: 0, duration: 0.75 }]),
+    playNote: (midi: number) => play([{ kind: "note", midi, offset: 0, duration: noteDuration }]),
+    playChord: (chord: ChordAnalysis) => play([{ kind: "chord", chord, offset: 0, duration: 0.75 }]),
     playMove: (source: number, target: number) => play([
-      { notes: [source], offset: 0, duration: noteDuration },
-      { notes: [target], offset: noteDuration + 0.06, duration: noteDuration },
+      { kind: "note", midi: source, offset: 0, duration: noteDuration },
+      { kind: "note", midi: target, offset: noteDuration + 0.06, duration: noteDuration },
     ]),
+    playComparison: startAudition,
     stop,
     dispose,
     preparePlayback,

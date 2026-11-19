@@ -30,6 +30,7 @@ type FretboardProps = {
   selected: FretPosition | null;
   destinations: readonly FretPosition[];
   target: FretPosition | null;
+  sounding: FretPosition | null;
   pickingSource: boolean;
   transition: ChordTransition;
   onSelect: (position: FretPosition) => void;
@@ -40,6 +41,7 @@ type FretCellProps = {
   position: FretPosition;
   selected: boolean;
   target: "selected" | "available" | undefined;
+  sounding: boolean;
   transition: ChordTransition;
   tabStop: boolean;
   onSelect: FretboardProps["onSelect"];
@@ -47,7 +49,7 @@ type FretCellProps = {
   onMove: (string: number, fret: number) => void;
 };
 
-function FretCell({ position, selected, target, transition, tabStop, onSelect, onFocus, onMove }: FretCellProps) {
+function FretCell({ position, selected, target, sounding, transition, tabStop, onSelect, onFocus, onMove }: FretCellProps) {
   const { current, upcoming, displayPitch } = inspectChordTransition(position.pitch, transition);
   const note = `${displayPitch.name}${displayPitch.octave}`;
   const nextNote = `${upcoming.pitch.name}${upcoming.pitch.octave}`;
@@ -79,7 +81,8 @@ function FretCell({ position, selected, target, transition, tabStop, onSelect, o
       data-upcoming-tone={upcoming.tone?.degree}
       data-source={selected || undefined}
       data-pathway={target}
-      aria-label={`${stringName} string, fret ${position.fret}, ${note}${role}${nextRole}${sourceLabel}${targetLabel}`}
+      data-sounding={sounding || undefined}
+      aria-label={`${stringName} string, fret ${position.fret}, ${note}${role}${nextRole}${sourceLabel}${targetLabel}${sounding ? ", sounding" : ""}`}
       aria-pressed={selected || target === "selected"}
       tabIndex={tabStop ? 0 : -1}
       onClick={() => onSelect(position)}
@@ -133,7 +136,7 @@ function FretboardGeometry({ range, frets }: { range: FretRange; frets: readonly
   );
 }
 
-export function Fretboard({ range, selected, destinations, target, pickingSource, transition, onSelect, onSelectTarget }: FretboardProps) {
+export function Fretboard({ range, selected, destinations, target, sounding, pickingSource, transition, onSelect, onSelectTarget }: FretboardProps) {
   const board = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<FretPosition | null>(null);
   const frets = getFrets(range);
@@ -204,6 +207,7 @@ export function Fretboard({ range, selected, destinations, target, pickingSource
                     key={fret}
                     position={position}
                     selected={sameFret(selected, position)}
+                    sounding={sameFret(sounding, position)}
                     target={isTarget ? sameFret(target, position) ? "selected" : "available" : undefined}
                     transition={transition}
                     tabStop={tabPosition ? sameFret(tabPosition, position) : row === 0 && fret === range.first}

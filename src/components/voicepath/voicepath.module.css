@@ -74,6 +74,11 @@
   outline-offset: 2px;
 }
 
+.compactButton[data-playing] {
+  border-color: var(--accent);
+  background: #f9e7da;
+}
+
 .main {
   padding-block: clamp(1.75rem, 4vw, 3.5rem) 3rem;
 }
@@ -224,6 +229,11 @@
 .chord[aria-current="step"] {
   border-color: #be6746;
   background: #f9e7da;
+}
+
+.chord[data-auditioning] {
+  outline: 2px dashed var(--accent);
+  outline-offset: -3px;
 }
 
 .chordSymbol {
@@ -675,6 +685,11 @@
   background: #ffc5a0;
 }
 
+.fretCell[data-sounding] .fretNote {
+  outline: 2px dashed #ffe0c4;
+  outline-offset: 2px;
+}
+
 @media (hover: hover) {
   .fretCell:hover .fretNote {
     opacity: 1;
@@ -807,6 +822,10 @@
 
 .pathwayAlternates .pathwayChoice {
   margin-top: 0;
+}
+
+.compareAction {
+  margin-top: 0.65rem;
 }
 
 .morePathways {

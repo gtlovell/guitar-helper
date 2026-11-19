@@ -5,9 +5,10 @@ import { AudioLines, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createBrowserAudio, type AuditionResult } from "@/lib/music/browser-audio";
 import { restoreSession, saveSession, STARTER_SESSION } from "@/lib/music/browser-session";
+import { compileComparison } from "@/lib/music/comparison";
 import { sameFret, type FretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible, type FretRange } from "@/lib/music/fret-window";
-import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway } from "@/lib/music/pathway";
+import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway, type PathwayOption, type PathwayPosition } from "@/lib/music/pathway";
 import { chordIndexAtBeat, compilePlayback } from "@/lib/music/playback";
 import { type ChordEvent, editProgression, STARTER_PROGRESSION, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
 import { PROGRESSION_EXAMPLES, type ProgressionExample } from "@/lib/music/progression-examples";
@@ -21,6 +22,7 @@ import { PathwayList } from "./pathway-list";
 import { ProgressionEditor } from "./progression-editor";
 import { ProgressionTimeline } from "./progression-timeline";
 import { TransportControls } from "./transport-controls";
+import { useComparison } from "./use-comparison";
 import { useTransport } from "./use-transport";
 import styles from "./voicepath.module.css";
 
@@ -61,8 +63,10 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   const [audio] = useState(createBrowserAudio);
   const [audioMuted, setAudioMuted] = useState(initial.muted);
   const [audioUnavailable, setAudioUnavailable] = useState(false);
+  const { playing: comparison, start: startComparison, stop: stopComparison } = useComparison(audio, setAudioUnavailable);
   const phone = useSyncExternalStore(subscribeToPhoneLayout, usesPhoneLayout, initialPhoneLayout);
   useEffect(() => audio.dispose, [audio]);
+  useEffect(() => subscribeToPhoneLayout(stopComparison), [stopComparison]);
   const range = phone ? phoneRange : desktopRange;
   const visibleSelection = isFretVisible(range, selected.fret) ? selected : null;
   const plan = useMemo(() => compilePlayback(progression.events), [progression.events]);
@@ -96,6 +100,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   function audition(play: () => Promise<AuditionResult>) {
     if (audioMuted) return;
 
+    stopComparison();
     void play().then((result) => {
       if (result !== "cancelled") setAudioUnavailable(result === "unavailable");
     });
@@ -110,7 +115,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   }
 
   function toggleMute() {
-    audio.stop();
+    stopComparison();
     transport.refreshSound(audioMuted);
     setAudioMuted(!audioMuted);
   }
@@ -123,13 +128,27 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   }
 
   function selectTarget(position: FretPosition) {
-    audio.stop();
+    stopComparison();
     setPickingSource(false);
     setPathChoice({ context: pathContext, position });
   }
 
+  function comparePath(option: PathwayOption, destination: PathwayPosition) {
+    if (audioMuted || !activeEvent?.analysis || !upcomingEvent?.analysis) return;
+
+    if (transport.playing) transport.cue(transport.beat);
+    setPickingSource(false);
+    setPathChoice({ context: pathContext, position: destination.position });
+    const comparisonPlan = compileComparison(
+      { chord: activeEvent.analysis, durationBeats: activeEvent.durationBeats },
+      { chord: upcomingEvent.analysis, durationBeats: upcomingEvent.durationBeats },
+      option.source, destination, tempo,
+    );
+    void startComparison(comparisonPlan, destination.position);
+  }
+
   function selectChord(event: ChordEvent) {
-    audio.stop();
+    stopComparison();
     transport.seek(event.startBeat);
   }
 
@@ -137,7 +156,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
     const current = plan.chords[chordIndexAtBeat(plan, transport.readPosition())];
     const next = editProgression({ ...progression, activeEventId: current?.id ?? progression.activeEventId }, draft);
     if (next.events !== progression.events) {
-      audio.stop();
+      stopComparison();
       const cue = next.events.find(({ id }) => id === next.activeEventId) ?? next.events[0];
       transport.seek(cue.startBeat);
     }
@@ -147,7 +166,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   function loadExample(example: ProgressionExample) {
     const next = editProgression(progression, example.chart);
     const chord = next.events[example.startingChordIndex];
-    audio.stop();
+    stopComparison();
     transport.cue(chord.startBeat);
     setProgression({ ...next, activeEventId: chord.id });
     setSelected(example.source);
@@ -158,7 +177,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   }
 
   function changeFretRange(nextRange: FretRange) {
-    audio.stop();
+    stopComparison();
     if (phone) setPhoneRange(nextRange);
     else setDesktopRange(nextRange);
   }
@@ -201,11 +220,12 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
                 ) : null}
               </div>
             </div>
-            <TransportControls transport={transport} endBeat={plan.endBeat} />
+            <TransportControls transport={transport} endBeat={plan.endBeat} comparing={comparison !== null} onInteract={stopComparison} />
             <ProgressionTimeline
               events={progression.events}
               activeEventId={activeEvent?.id}
               upcomingEventId={upcomingEvent?.id}
+              auditionEventId={comparison?.phase === "source" ? activeEvent?.id : comparison ? upcomingEvent?.id : undefined}
               onSelect={selectChord}
             />
             <ExamplePicker onLoad={loadExample} />
@@ -231,7 +251,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
             <div className={styles.panelControls}>
               <p>Standard tuning</p>
               <Button type="button" variant="outline" className={styles.compactButton}
-                onClick={() => setPickingSource((picking) => !picking)}
+                onClick={() => { stopComparison(); setPickingSource((picking) => !picking); }}
               >
                 {pickingSource ? "Cancel picking" : "Pick starting fret"}
               </Button>
@@ -244,6 +264,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
             onChange={changeFretRange}
           />
           <Fretboard range={range} selected={visibleSelection} destinations={destinations} target={target}
+            sounding={comparison?.phase === "source" ? visibleSelection : comparison?.destination ?? null}
             pickingSource={pickingSource} transition={transition} onSelect={selectFret} onSelectTarget={selectTarget}
           />
           <p className={styles.keyboardHint} id="fretboard-keyboard">
@@ -260,6 +281,9 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
           audioMuted={audioMuted}
           onAudition={auditionMove}
           onSelect={selectTarget}
+          playing={comparison?.destination ?? null}
+          onCompare={comparePath}
+          onStopComparison={stopComparison}
         />
       </main>
     </div>

@@ -7,6 +7,7 @@ type ProgressionTimelineProps = {
   events: readonly ChordEvent[];
   activeEventId?: string;
   upcomingEventId?: string;
+  auditionEventId?: string;
   onSelect: (event: ChordEvent) => void;
 };
 
@@ -14,25 +15,27 @@ export function ProgressionTimeline({
   events,
   activeEventId,
   upcomingEventId,
+  auditionEventId,
   onSelect,
 }: ProgressionTimelineProps) {
   const list = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const timeline = list.current;
-    const active = timeline?.querySelector('[aria-current="step"]');
+    const active = timeline?.querySelector('[data-auditioning]') ?? timeline?.querySelector('[aria-current="step"]');
     if (!timeline || !active) return;
 
     const viewport = timeline.getBoundingClientRect();
     const card = active.getBoundingClientRect();
     if (card.left < viewport.left) timeline.scrollLeft += card.left - viewport.left;
     else if (card.right > viewport.right) timeline.scrollLeft += card.right - viewport.right;
-  }, [activeEventId]);
+  }, [activeEventId, auditionEventId, events]);
 
   return (
     <ol ref={list} className={styles.timeline} aria-label="Progression chords">
       {events.map((event) => {
         const isCurrent = event.id === activeEventId;
         const isNext = event.id === upcomingEventId;
+        const isAuditioning = event.id === auditionEventId;
         const bar = Math.floor(event.startBeat / BEATS_PER_BAR) + 1;
         const beat = event.startBeat % BEATS_PER_BAR + 1;
 
@@ -43,13 +46,14 @@ export function ProgressionTimeline({
               variant="ghost"
               className={styles.chord}
               data-event-id={event.id}
+              data-auditioning={isAuditioning || undefined}
               aria-current={isCurrent ? "step" : undefined}
               onClick={() => onSelect(event)}
             >
               <span className={styles.chordSymbol}>{event.symbol}</span>
-              {isCurrent || isNext ? (
+              {isCurrent || isNext || isAuditioning ? (
                 <span className={styles.chordState}>
-                  {isCurrent ? "Current" : "Next"}
+                  {isAuditioning ? "Auditioning" : isCurrent ? "Current" : "Next"}
                 </span>
               ) : null}
               <span className={styles.chordTiming}>

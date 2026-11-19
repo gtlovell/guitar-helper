@@ -13,6 +13,7 @@ export type PlaybackPlan = Readonly<{
 
 export type PlaybackSound =
   | { kind: "chord"; chord: ChordAnalysis; offset: number; duration: number }
+  | { kind: "note"; midi: number; offset: number; duration: number }
   | { kind: "click"; accent: boolean; offset: number };
 
 export type PlaybackClock = Readonly<{ beat: number; time: number; tempo: number }>;

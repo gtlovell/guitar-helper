@@ -1,6 +1,7 @@
 import type { ChordTransition } from "@/lib/music/chord";
-import { type FretPosition, STANDARD_TUNING } from "@/lib/music/fretboard";
+import { type FretPosition, sameFret, STANDARD_TUNING } from "@/lib/music/fretboard";
 import { FEATURED_PATHWAY_COUNT, type PathwayOption, type PathwayPosition } from "@/lib/music/pathway";
+import { AuditionButton } from "./audition-button";
 import { VoiceLeadingInspector } from "./voice-leading-inspector";
 import styles from "./voicepath.module.css";
 
@@ -20,12 +21,18 @@ type PathwayRowProps = {
   option: PathwayOption;
   selected: PathwayPosition | undefined;
   onSelect: (position: FretPosition) => void;
+  audioMuted: boolean;
+  playing: FretPosition | null;
+  onCompare: (option: PathwayOption, position: PathwayPosition) => void;
+  onStopComparison: () => void;
 };
 
-function PathwayRow({ option, selected, onSelect }: PathwayRowProps) {
+function PathwayRow({ option, selected, onSelect, audioMuted, playing, onCompare, onStopComparison }: PathwayRowProps) {
   const [preferred, ...alternates] = option.positions;
   const { targetPitch, targetTone, intervalSemitones, sharedPitchClass } = option;
   const pitchLabel = `${targetPitch.name}${targetPitch.octave}`;
+  const selectedHere = selected && option.positions.includes(selected);
+  const isPlaying = option.positions.some(({ position }) => sameFret(playing, position));
 
   function positionButton(destination: PathwayPosition, isPreferred = false) {
     const location = fretLocation(destination.position);
@@ -46,7 +53,7 @@ function PathwayRow({ option, selected, onSelect }: PathwayRowProps) {
   }
 
   return (
-    <li className={styles.pathwayCard} data-selected={option.positions.some((position) => position === selected) || undefined}>
+    <li className={styles.pathwayCard} data-selected={selectedHere || undefined}>
       <div className={styles.pathwayCardTitle}>
         <h3>{pitchLabel}</h3>
         <span>{targetTone.label}</span>
@@ -68,6 +75,14 @@ function PathwayRow({ option, selected, onSelect }: PathwayRowProps) {
           </ul>
         </details>
       ) : null}
+      <div className={styles.compareAction}>
+        <AuditionButton
+          label={isPlaying ? `Stop ${pitchLabel}` : `Compare ${pitchLabel}`}
+          muted={audioMuted}
+          playing={isPlaying}
+          onPlay={() => isPlaying ? onStopComparison() : onCompare(option, selectedHere ? selected : preferred)}
+        />
+      </div>
     </li>
   );
 }
@@ -80,9 +95,12 @@ type PathwayListProps = {
   audioMuted: boolean;
   onAudition: (source: number, target: number) => void;
   onSelect: (position: FretPosition) => void;
+  playing: FretPosition | null;
+  onCompare: PathwayRowProps["onCompare"];
+  onStopComparison: () => void;
 };
 
-export function PathwayList({ options, selection, hasSource, transition, audioMuted, onAudition, onSelect }: PathwayListProps) {
+export function PathwayList({ options, selection, hasSource, transition, audioMuted, onAudition, onSelect, playing, onCompare, onStopComparison }: PathwayListProps) {
   const { current, upcoming } = transition;
   const featured = options.slice(0, FEATURED_PATHWAY_COUNT);
   const remaining = options.slice(FEATURED_PATHWAY_COUNT);
@@ -91,7 +109,9 @@ export function PathwayList({ options, selection, hasSource, transition, audioMu
   else if (!hasSource) emptyMessage = "Select a starting note in the visible fret window.";
 
   function renderRow(option: PathwayOption) {
-    return <PathwayRow key={option.targetPitch.midi} option={option} selected={selection?.destination} onSelect={onSelect} />;
+    return <PathwayRow key={option.targetPitch.midi} option={option} selected={selection?.destination} onSelect={onSelect}
+      audioMuted={audioMuted} playing={playing} onCompare={onCompare} onStopComparison={onStopComparison}
+    />;
   }
 
   return (
