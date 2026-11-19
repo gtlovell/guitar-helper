@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AudioLines, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createBrowserAudio, type AuditionResult } from "@/lib/music/browser-audio";
+import { restoreSession, saveSession, STARTER_SESSION } from "@/lib/music/browser-session";
 import { sameFret, type FretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible, type FretRange } from "@/lib/music/fret-window";
 import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway } from "@/lib/music/pathway";
@@ -41,22 +42,40 @@ function initialPhoneLayout() {
 }
 
 export function VoicePathWorkspace() {
-  const [progression, setProgression] = useState(STARTER_PROGRESSION_STATE);
+  const canRestore = useSyncExternalStore(subscribeToHydration, browserReady, serverPending);
+  return <WorkspaceSession key={String(canRestore)} canRestore={canRestore} />;
+}
+
+function subscribeToHydration() { return () => {}; }
+function browserReady() { return true; }
+function serverPending() { return false; }
+
+function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
+  const [initial] = useState(() => canRestore ? restoreSession() : STARTER_SESSION);
+  const [progression, setProgression] = useState(() => editProgression(STARTER_PROGRESSION_STATE, initial.chart));
   const [selected, setSelected] = useState<FretPosition>(starterExample.source);
   const [pathChoice, setPathChoice] = useState<{ context: string; position: FretPosition } | null>(null);
   const [pickingSource, setPickingSource] = useState(false);
-  const [desktopRange, setDesktopRange] = useState(FULL_FRET_RANGE);
-  const [phoneRange, setPhoneRange] = useState(() => getPhoneFretRange(0));
+  const [desktopRange, setDesktopRange] = useState(initial.desktopRange);
+  const [phoneRange, setPhoneRange] = useState(() => getPhoneFretRange(initial.phoneStart));
   const [audio] = useState(createBrowserAudio);
-  const [audioMuted, setAudioMuted] = useState(false);
+  const [audioMuted, setAudioMuted] = useState(initial.muted);
   const [audioUnavailable, setAudioUnavailable] = useState(false);
   const phone = useSyncExternalStore(subscribeToPhoneLayout, usesPhoneLayout, initialPhoneLayout);
   useEffect(() => audio.dispose, [audio]);
   const range = phone ? phoneRange : desktopRange;
   const visibleSelection = isFretVisible(range, selected.fret) ? selected : null;
   const plan = useMemo(() => compilePlayback(progression.events), [progression.events]);
-  const transport = useTransport({ plan, audio, muted: audioMuted, initialBeat: STARTER_PROGRESSION[starterExample.startingChordIndex].startBeat,
-    onAudioUnavailable: setAudioUnavailable });
+  const transport = useTransport({
+    plan, audio, muted: audioMuted,
+    initialBeat: initial.chart === STARTER_SESSION.chart ? STARTER_PROGRESSION[starterExample.startingChordIndex].startBeat : 0,
+    initialTempo: initial.tempo, initialMetronome: initial.metronome, onAudioUnavailable: setAudioUnavailable,
+  });
+  const { tempo, metronome } = transport;
+  const { committedChart } = progression;
+  useEffect(() => {
+    if (canRestore) saveSession({ chart: committedChart, desktopRange, phoneStart: phoneRange.first, tempo, metronome, muted: audioMuted });
+  }, [canRestore, committedChart, desktopRange, phoneRange.first, tempo, metronome, audioMuted]);
   const activeIndex = chordIndexAtBeat(plan, transport.beat);
   const activeEvent = plan.chords[activeIndex];
   const upcomingEvent = plan.chords[activeIndex + 1];
@@ -164,7 +183,7 @@ export function VoicePathWorkspace() {
         </div>
       </header>
 
-      <main className={styles.main}>
+      <main className={styles.main} aria-busy={!canRestore}>
         <h1 className={styles.title}>Fretboard explorer</h1>
 
         <div className={styles.overview}>

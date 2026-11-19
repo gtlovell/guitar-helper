@@ -1,6 +1,8 @@
 import { analyzeChord, type ChordAnalysis } from "./chord";
 import { BEATS_PER_BAR, type ChordEvent } from "./progression";
 
+export const TEMPO = { min: 40, max: 220, initial: 100 } as const;
+
 type PlaybackChord = ChordEvent & { analysis: ChordAnalysis | null };
 
 export type PlaybackPlan = Readonly<{

@@ -1,19 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import type { createBrowserAudio } from "@/lib/music/browser-audio";
-import { type PlaybackClock, type PlaybackPlan, playbackSounds, readPlayhead } from "@/lib/music/playback";
+import { type PlaybackClock, type PlaybackPlan, playbackSounds, readPlayhead, TEMPO } from "@/lib/music/playback";
 
 type TransportOptions = {
   plan: PlaybackPlan;
   audio: ReturnType<typeof createBrowserAudio>;
   muted: boolean;
   initialBeat: number;
+  initialTempo?: number;
+  initialMetronome?: boolean;
   onAudioUnavailable: (unavailable: boolean) => void;
 };
 
-export function useTransport({ plan, audio, muted, initialBeat, onAudioUnavailable }: TransportOptions) {
+export function useTransport({ plan, audio, muted, initialBeat, initialTempo = TEMPO.initial, initialMetronome = false, onAudioUnavailable }: TransportOptions) {
   const [beat, setBeat] = useState(initialBeat);
-  const [tempo, setTempo] = useState(100);
-  const [metronome, setMetronome] = useState(false);
+  const [tempo, setTempo] = useState(initialTempo);
+  const [metronome, setMetronome] = useState(initialMetronome);
   const [clock, setClock] = useState<PlaybackClock | null>(null);
   const currentClock = useRef<PlaybackClock | null>(null);
 

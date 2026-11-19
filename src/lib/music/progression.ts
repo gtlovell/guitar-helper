@@ -87,14 +87,18 @@ export function parseProgression(input: string): ParseResult {
 
 type ProgressionState = Readonly<{
   draft: string;
+  committedChart: string;
   events: readonly ChordEvent[];
   activeEventId: string;
   diagnostic: ProgressionDiagnostic | null;
   nextEventNumber: number;
 }>;
 
+const starterChart = `| ${STARTER_PROGRESSION.map(({ symbol }) => symbol).join(" | ")} |`;
+
 export const STARTER_PROGRESSION_STATE: ProgressionState = {
-  draft: `| ${STARTER_PROGRESSION.map(({ symbol }) => symbol).join(" | ")} |`,
+  draft: starterChart,
+  committedChart: starterChart,
   events: STARTER_PROGRESSION,
   activeEventId: STARTER_PROGRESSION[1].id,
   diagnostic: null,
@@ -113,7 +117,7 @@ export function editProgression(state: ProgressionState, draft: string): Progres
     const event = previous[index];
     return symbol === event.symbol && startBeat === event.startBeat && durationBeats === event.durationBeats;
   })) {
-    return { ...state, draft, diagnostic: null };
+    return { ...state, draft, committedChart: draft, diagnostic: null };
   }
 
   let prefix = 0;
@@ -163,5 +167,5 @@ export function editProgression(state: ProgressionState, draft: string): Progres
   const fallback = events[Math.max(0, Math.min(priorIndex, events.length - 1))];
   const active = events.find(({ id }) => id === state.activeEventId) ?? fallback;
 
-  return { draft, events, activeEventId: active.id, diagnostic: null, nextEventNumber };
+  return { draft, committedChart: draft, events, activeEventId: active.id, diagnostic: null, nextEventNumber };
 }

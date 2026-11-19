@@ -1,5 +1,6 @@
 import { Pause, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TEMPO } from "@/lib/music/playback";
 import { BEATS_PER_BAR } from "@/lib/music/progression";
 import type { useTransport } from "./use-transport";
 import styles from "./voicepath.module.css";
@@ -34,7 +35,7 @@ export function TransportControls({ transport, endBeat }: TransportControlsProps
       </div>
       <label className={styles.transportSlider}>
         <span>Tempo <span>{tempo} BPM</span></span>
-        <input type="range" aria-label="Tempo" min={40} max={220} step={1} value={tempo} aria-valuetext={`${tempo} BPM`}
+        <input type="range" aria-label="Tempo" min={TEMPO.min} max={TEMPO.max} step={1} value={tempo} aria-valuetext={`${tempo} BPM`}
           onChange={(event) => transport.changeTempo(event.currentTarget.valueAsNumber)}
         />
       </label>
