@@ -2,6 +2,7 @@ import type { ChordTransition } from "@/lib/music/chord";
 import { type FretPosition, sameFret, STANDARD_TUNING } from "@/lib/music/fretboard";
 import { FEATURED_PATHWAY_COUNT, type PathwayOption, type PathwayPosition } from "@/lib/music/pathway";
 import { AuditionButton } from "./audition-button";
+import type { PinActions } from "./pin-controls";
 import { VoiceLeadingInspector } from "./voice-leading-inspector";
 import styles from "./voicepath.module.css";
 
@@ -98,9 +99,10 @@ type PathwayListProps = {
   playing: FretPosition | null;
   onCompare: PathwayRowProps["onCompare"];
   onStopComparison: () => void;
+  pinActions?: PinActions;
 };
 
-export function PathwayList({ options, selection, hasSource, transition, audioMuted, onAudition, onSelect, playing, onCompare, onStopComparison }: PathwayListProps) {
+export function PathwayList({ options, selection, hasSource, transition, audioMuted, onAudition, onSelect, playing, onCompare, onStopComparison, pinActions }: PathwayListProps) {
   const { current, upcoming } = transition;
   const featured = options.slice(0, FEATURED_PATHWAY_COUNT);
   const remaining = options.slice(FEATURED_PATHWAY_COUNT);
@@ -146,6 +148,7 @@ export function PathwayList({ options, selection, hasSource, transition, audioMu
           transition={{ current, upcoming }}
           audioMuted={audioMuted}
           onAudition={onAudition}
+          pinActions={pinActions}
         />
       ) : null}
     </div>

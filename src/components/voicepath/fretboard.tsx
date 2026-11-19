@@ -1,4 +1,5 @@
 import { type CSSProperties, type KeyboardEvent, useRef, useState } from "react";
+import { Pin } from "lucide-react";
 import { type ChordTransition, inspectChordTransition } from "@/lib/music/chord";
 import {
   type FretPosition,
@@ -31,6 +32,8 @@ type FretboardProps = {
   destinations: readonly FretPosition[];
   target: FretPosition | null;
   sounding: FretPosition | null;
+  currentPin?: FretPosition;
+  upcomingPin?: FretPosition;
   pickingSource: boolean;
   transition: ChordTransition;
   onSelect: (position: FretPosition) => void;
@@ -42,6 +45,7 @@ type FretCellProps = {
   selected: boolean;
   target: "selected" | "available" | undefined;
   sounding: boolean;
+  pinned?: string;
   transition: ChordTransition;
   tabStop: boolean;
   onSelect: FretboardProps["onSelect"];
@@ -49,7 +53,7 @@ type FretCellProps = {
   onMove: (string: number, fret: number) => void;
 };
 
-function FretCell({ position, selected, target, sounding, transition, tabStop, onSelect, onFocus, onMove }: FretCellProps) {
+function FretCell({ position, selected, target, sounding, pinned, transition, tabStop, onSelect, onFocus, onMove }: FretCellProps) {
   const { current, upcoming, displayPitch } = inspectChordTransition(position.pitch, transition);
   const note = `${displayPitch.name}${displayPitch.octave}`;
   const nextNote = `${upcoming.pitch.name}${upcoming.pitch.octave}`;
@@ -82,7 +86,8 @@ function FretCell({ position, selected, target, sounding, transition, tabStop, o
       data-source={selected || undefined}
       data-pathway={target}
       data-sounding={sounding || undefined}
-      aria-label={`${stringName} string, fret ${position.fret}, ${note}${role}${nextRole}${sourceLabel}${targetLabel}${sounding ? ", sounding" : ""}`}
+      data-pinned={pinned ? true : undefined}
+      aria-label={`${stringName} string, fret ${position.fret}, ${note}${role}${nextRole}${sourceLabel}${targetLabel}${sounding ? ", sounding" : ""}${pinned ? `, pinned to ${pinned}` : ""}`}
       aria-pressed={selected || target === "selected"}
       tabIndex={tabStop ? 0 : -1}
       onClick={() => onSelect(position)}
@@ -90,9 +95,10 @@ function FretCell({ position, selected, target, sounding, transition, tabStop, o
       onKeyDown={handleKeyDown}
     >
       <span className={styles.fretNote} aria-hidden="true">
-        {(current.tone || upcoming.tone) && !selected && target !== "selected" ? displayPitch.name : note}
+        {(current.tone || upcoming.tone) && !selected && !pinned && target !== "selected" ? displayPitch.name : note}
       </span>
       {target ? <span className={styles.pathwayMarker} aria-hidden="true" /> : null}
+      {pinned ? <Pin className={styles.fretPin} aria-hidden="true" /> : null}
     </button>
   );
 }
@@ -136,7 +142,7 @@ function FretboardGeometry({ range, frets }: { range: FretRange; frets: readonly
   );
 }
 
-export function Fretboard({ range, selected, destinations, target, sounding, pickingSource, transition, onSelect, onSelectTarget }: FretboardProps) {
+export function Fretboard({ range, selected, destinations, target, sounding, currentPin, upcomingPin, pickingSource, transition, onSelect, onSelectTarget }: FretboardProps) {
   const board = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<FretPosition | null>(null);
   const frets = getFrets(range);
@@ -202,12 +208,16 @@ export function Fretboard({ range, selected, destinations, target, sounding, pic
               {frets.map((fret) => {
                 const position = positions[fret];
                 const isTarget = !pickingSource && destinations.some((candidate) => sameFret(candidate, position));
+                const pinnedChords = [];
+                if (sameFret(currentPin ?? null, position) && transition.current) pinnedChords.push(transition.current.symbol);
+                if (sameFret(upcomingPin ?? null, position) && transition.upcoming) pinnedChords.push(transition.upcoming.symbol);
                 return (
                   <FretCell
                     key={fret}
                     position={position}
                     selected={sameFret(selected, position)}
                     sounding={sameFret(sounding, position)}
+                    pinned={pinnedChords.join(" and ") || undefined}
                     target={isTarget ? sameFret(target, position) ? "selected" : "available" : undefined}
                     transition={transition}
                     tabStop={tabPosition ? sameFret(tabPosition, position) : row === 0 && fret === range.first}

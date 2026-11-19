@@ -9,8 +9,9 @@ import { compileComparison } from "@/lib/music/comparison";
 import { sameFret, type FretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible, type FretRange } from "@/lib/music/fret-window";
 import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway, type PathwayOption, type PathwayPosition } from "@/lib/music/pathway";
+import { type PinIssue, type Pins, reconcilePins, setPin } from "@/lib/music/pins";
 import { chordIndexAtBeat, compilePlayback } from "@/lib/music/playback";
-import { type ChordEvent, editProgression, STARTER_PROGRESSION, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
+import { BEATS_PER_BAR, type ChordEvent, editProgression, STARTER_PROGRESSION, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
 import { PROGRESSION_EXAMPLES, type ProgressionExample } from "@/lib/music/progression-examples";
 import { AuditionButton } from "./audition-button";
 import { ExamplePicker } from "./example-picker";
@@ -55,7 +56,9 @@ function serverPending() { return false; }
 function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   const [initial] = useState(() => canRestore ? restoreSession() : STARTER_SESSION);
   const [progression, setProgression] = useState(() => editProgression(STARTER_PROGRESSION_STATE, initial.chart));
-  const [selected, setSelected] = useState<FretPosition>(starterExample.source);
+  const [source, setSource] = useState<{ position: FretPosition; eventId?: string }>({ position: starterExample.source });
+  const [pins, setPins] = useState<Pins>(() => new Map());
+  const [pinIssues, setPinIssues] = useState<readonly PinIssue[]>([]);
   const [pathChoice, setPathChoice] = useState<{ context: string; position: FretPosition } | null>(null);
   const [pickingSource, setPickingSource] = useState(false);
   const [desktopRange, setDesktopRange] = useState(initial.desktopRange);
@@ -68,7 +71,6 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   useEffect(() => audio.dispose, [audio]);
   useEffect(() => subscribeToPhoneLayout(stopComparison), [stopComparison]);
   const range = phone ? phoneRange : desktopRange;
-  const visibleSelection = isFretVisible(range, selected.fret) ? selected : null;
   const plan = useMemo(() => compilePlayback(progression.events), [progression.events]);
   const transport = useTransport({
     plan, audio, muted: audioMuted,
@@ -83,6 +85,12 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   const activeIndex = chordIndexAtBeat(plan, transport.beat);
   const activeEvent = plan.chords[activeIndex];
   const upcomingEvent = plan.chords[activeIndex + 1];
+  const currentPin = activeEvent ? pins.get(activeEvent.id) : undefined;
+  const upcomingPin = upcomingEvent ? pins.get(upcomingEvent.id) : undefined;
+  const changingChord = source.eventId !== activeEvent?.id;
+  const selected = changingChord && currentPin ? currentPin : source.position;
+  if (changingChord) setSource({ position: selected, eventId: activeEvent?.id });
+  const visibleSelection = isFretVisible(range, selected.fret) ? selected : null;
   const currentChord = activeEvent?.analysis ?? null;
   const transition = {
     current: currentChord,
@@ -121,7 +129,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   }
 
   function selectFret(position: FretPosition) {
-    setSelected(position);
+    setSource({ position, eventId: activeEvent?.id });
     setPathChoice(null);
     setPickingSource(false);
     auditionNote(position.pitch.midi);
@@ -149,7 +157,25 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
 
   function selectChord(event: ChordEvent) {
     stopComparison();
+    const pin = pins.get(event.id);
+    if (pin) {
+      setSource({ position: pin, eventId: event.id });
+      if (!isFretVisible(range, pin.fret)) {
+        if (phone) setPhoneRange(getPhoneFretRange(pin.fret < range.first ? pin.fret : pin.fret - (range.last - range.first)));
+        else setDesktopRange({ first: Math.min(range.first, pin.fret), last: Math.max(range.last, pin.fret) });
+      }
+    }
     transport.seek(event.startBeat);
+  }
+
+  function updatePin(eventId: string, position: FretPosition | null) {
+    setPins((existing) => setPin(existing, eventId, position));
+  }
+
+  function applyPinChanges(events: readonly ChordEvent[]) {
+    const reconciled = reconcilePins(pins, progression.events, events);
+    setPins(reconciled.pins);
+    if (reconciled.issues.length) setPinIssues(reconciled.issues);
   }
 
   function editChart(draft: string) {
@@ -157,6 +183,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
     const next = editProgression({ ...progression, activeEventId: current?.id ?? progression.activeEventId }, draft);
     if (next.events !== progression.events) {
       stopComparison();
+      applyPinChanges(next.events);
       const cue = next.events.find(({ id }) => id === next.activeEventId) ?? next.events[0];
       transport.seek(cue.startBeat);
     }
@@ -167,9 +194,10 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
     const next = editProgression(progression, example.chart);
     const chord = next.events[example.startingChordIndex];
     stopComparison();
+    applyPinChanges(next.events);
     transport.cue(chord.startBeat);
     setProgression({ ...next, activeEventId: chord.id });
-    setSelected(example.source);
+    setSource({ position: example.source, eventId: chord.id });
     setDesktopRange(FULL_FRET_RANGE);
     setPhoneRange(getPhoneFretRange(0));
     setPathChoice(null);
@@ -226,6 +254,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
               activeEventId={activeEvent?.id}
               upcomingEventId={upcomingEvent?.id}
               auditionEventId={comparison?.phase === "source" ? activeEvent?.id : comparison ? upcomingEvent?.id : undefined}
+              pins={pins}
               onSelect={selectChord}
             />
             <ExamplePicker onLoad={loadExample} />
@@ -234,6 +263,21 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
               diagnostic={progression.diagnostic}
               onEdit={editChart}
             />
+            {pinIssues.length ? (
+              <div className={styles.pinNotices}>
+                <ul role="status" aria-label="Pin changes">
+                  {pinIssues.map(({ event, note, reason, replacement }) => (
+                    <li key={event.id}>
+                      {note} unpinned from {event.symbol} (bar {Math.floor(event.startBeat / BEATS_PER_BAR) + 1}, beat {event.startBeat % BEATS_PER_BAR + 1}).{" "}
+                      {reason === "removed" ? "The chord was removed." : `The note is outside the replacement chord ${replacement}.`}
+                    </li>
+                  ))}
+                </ul>
+                <Button type="button" variant="outline" className={styles.compactButton} onClick={() => setPinIssues([])}>
+                  Dismiss pin changes
+                </Button>
+              </div>
+            ) : null}
           </section>
 
           <NoteDetails
@@ -242,6 +286,10 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
             transition={transition}
             audioMuted={audioMuted}
             onAudition={auditionNote}
+            pinActions={activeEvent && currentChord ? {
+              chord: currentChord, pin: currentPin,
+              onPin: (position) => updatePin(activeEvent.id, position), onRemove: () => updatePin(activeEvent.id, null),
+            } : undefined}
           />
         </div>
 
@@ -265,6 +313,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
           />
           <Fretboard range={range} selected={visibleSelection} destinations={destinations} target={target}
             sounding={comparison?.phase === "source" ? visibleSelection : comparison?.destination ?? null}
+            currentPin={currentPin} upcomingPin={upcomingPin}
             pickingSource={pickingSource} transition={transition} onSelect={selectFret} onSelectTarget={selectTarget}
           />
           <p className={styles.keyboardHint} id="fretboard-keyboard">
@@ -284,6 +333,14 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
           playing={comparison?.destination ?? null}
           onCompare={comparePath}
           onStopComparison={stopComparison}
+          pinActions={upcomingEvent?.analysis ? {
+            chord: upcomingEvent.analysis, pin: upcomingPin,
+            onPin: (position) => updatePin(upcomingEvent.id, position), onRemove: () => updatePin(upcomingEvent.id, null),
+            onContinue: () => {
+              selectChord(upcomingEvent);
+              requestAnimationFrame(() => document.getElementById("selected-note-title")?.focus());
+            },
+          } : undefined}
         />
       </main>
     </div>

@@ -1,6 +1,7 @@
 import type { PathwayOption, PathwayPosition } from "@/lib/music/pathway";
 import { explainPathway, type PathwayTransition } from "@/lib/music/pathway-explanation";
 import { AuditionButton } from "./audition-button";
+import { PinControls, type PinActions } from "./pin-controls";
 import styles from "./voicepath.module.css";
 
 type VoiceLeadingInspectorProps = {
@@ -9,9 +10,10 @@ type VoiceLeadingInspectorProps = {
   transition: PathwayTransition;
   audioMuted: boolean;
   onAudition: (source: number, target: number) => void;
+  pinActions?: PinActions;
 };
 
-export function VoiceLeadingInspector({ option, destination, transition, audioMuted, onAudition }: VoiceLeadingInspectorProps) {
+export function VoiceLeadingInspector({ option, destination, transition, audioMuted, onAudition, pinActions }: VoiceLeadingInspectorProps) {
   const { musical, fretboard } = explainPathway(option, destination, transition);
   const source = option.source.pitch;
   const target = option.targetPitch;
@@ -35,6 +37,7 @@ export function VoiceLeadingInspector({ option, destination, transition, audioMu
           <dd aria-live="polite">{fretboard}</dd>
         </div>
       </dl>
+      {pinActions ? <PinControls {...pinActions} candidate={destination.position} /> : null}
     </section>
   );
 }

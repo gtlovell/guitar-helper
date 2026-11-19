@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { analyzeChord } from "@/lib/music/chord";
+import { pinLocation, pinNoteName, type Pins } from "@/lib/music/pins";
 import { BEATS_PER_BAR, type ChordEvent } from "@/lib/music/progression";
 import styles from "./voicepath.module.css";
 
@@ -8,6 +10,7 @@ type ProgressionTimelineProps = {
   activeEventId?: string;
   upcomingEventId?: string;
   auditionEventId?: string;
+  pins: Pins;
   onSelect: (event: ChordEvent) => void;
 };
 
@@ -16,6 +19,7 @@ export function ProgressionTimeline({
   activeEventId,
   upcomingEventId,
   auditionEventId,
+  pins,
   onSelect,
 }: ProgressionTimelineProps) {
   const list = useRef<HTMLOListElement>(null);
@@ -38,6 +42,7 @@ export function ProgressionTimeline({
         const isAuditioning = event.id === auditionEventId;
         const bar = Math.floor(event.startBeat / BEATS_PER_BAR) + 1;
         const beat = event.startBeat % BEATS_PER_BAR + 1;
+        const pin = pins.get(event.id);
 
         return (
           <li key={event.id}>
@@ -59,6 +64,9 @@ export function ProgressionTimeline({
               <span className={styles.chordTiming}>
                 Bar {bar} · Beat {beat} · {event.durationBeats} {event.durationBeats === 1 ? "beat" : "beats"}
               </span>
+              {pin ? (
+                <span className={styles.timelinePin}>Pinned {pinNoteName(pin, analyzeChord(event.symbol))} · {pinLocation(pin)}</span>
+              ) : null}
             </Button>
           </li>
         );

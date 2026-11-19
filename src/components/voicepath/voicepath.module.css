@@ -261,6 +261,15 @@
   white-space: normal;
 }
 
+.timelinePin {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  color: #5b4830;
+  font-size: 0.72rem;
+  font-weight: 650;
+  white-space: normal;
+}
+
 .chartEditor {
   display: grid;
   gap: 0.4rem;
@@ -632,6 +641,7 @@
 
 .fretCell[data-tone] .fretNote,
 .fretCell[data-upcoming-tone] .fretNote,
+.fretCell[data-pinned] .fretNote,
 .fretCell:focus-visible .fretNote,
 .fretCell[data-source] .fretNote {
   opacity: 1;
@@ -688,6 +698,17 @@
 .fretCell[data-sounding] .fretNote {
   outline: 2px dashed #ffe0c4;
   outline-offset: 2px;
+}
+
+.fretPin {
+  position: absolute;
+  bottom: 0.25rem;
+  right: calc(50% + min(0.48rem, 18%));
+  width: 0.8rem;
+  height: 0.8rem;
+  color: #fff4d9;
+  filter: drop-shadow(0 1px 1px #1b2721);
+  pointer-events: none;
 }
 
 @media (hover: hover) {
@@ -828,6 +849,27 @@
   margin-top: 0.65rem;
 }
 
+.pinControls,
+.pinNotices {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--panel-border);
+  color: var(--muted-ink);
+  font-size: 0.82rem;
+}
+
+.pinActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.pinNotices {
+  justify-items: start;
+}
+
 .morePathways {
   margin-top: 0.75rem;
 }
@@ -905,6 +947,10 @@
 
   .chordTiming {
     grid-row: 3;
+  }
+
+  .timelinePin {
+    grid-row: 4;
   }
 
   .selection {
