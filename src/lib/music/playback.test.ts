@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { getFretPosition } from "./fretboard";
 import { compilePlayback, chordIndexAtBeat, playbackSounds, readPlayhead } from "./playback";
 import { editProgression, STARTER_PROGRESSION_STATE } from "./progression";
 import { loopPlaybackSounds, loopPosition } from "./playback-loop";
@@ -35,6 +36,14 @@ it("uses the chart's split bars for both chord highlights and scheduled backing"
     expect.objectContaining({ kind: "chord", chord: expect.objectContaining({ symbol: "G7" }), offset: expect.closeTo(0.05), duration: 1 }),
     { kind: "click", accent: false, offset: expect.closeTo(0.05) },
   ]);
+});
+
+it("plays one lead note at its pinned chord and keeps the other lead events silent", () => {
+  const pin = (fret: number) => new Map([[splitChart.events[1].id, getFretPosition(3, fret)]]);
+  const heardLead = (fret: number) => playbackSounds(compilePlayback(splitChart.events, pin(fret)), 0, 8, 0, 0.5, false, true)
+    .filter(({ kind }) => kind === "note");
+  expect(heardLead(4)).toEqual([{ kind: "note", midi: 59, offset: 1, duration: 1 }]);
+  expect(heardLead(5)).toEqual([{ kind: "note", midi: 60, offset: 1, duration: 1 }]);
 });
 
 it("re-enters a chord at the seek point and schedules only subsequent boundaries on later ticks", () => {

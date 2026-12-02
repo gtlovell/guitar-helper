@@ -321,6 +321,12 @@
   white-space: normal;
 }
 
+.timelinePin[data-playing] {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
 .chartEditor {
   display: grid;
   gap: 0.4rem;

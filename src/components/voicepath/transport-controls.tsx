@@ -12,9 +12,10 @@ type TransportControlsProps = {
   loop: LoopRange | null;
   comparing: boolean;
   onInteract: () => void;
+  onPlayPinnedLine?: () => void;
 };
 
-export function TransportControls({ transport, endBeat, loop, comparing, onInteract }: TransportControlsProps) {
+export function TransportControls({ transport, endBeat, loop, comparing, onInteract, onPlayPinnedLine }: TransportControlsProps) {
   const { beat, playing, tempo, metronome, countRemaining } = transport;
   const displayBeat = Math.max(0, Math.min(Math.floor(beat), endBeat - 1));
   const location = countRemaining ? `Count-in · ${countRemaining}`
@@ -42,6 +43,11 @@ export function TransportControls({ transport, endBeat, loop, comparing, onInter
         >
           Metronome
         </Button>
+        {onPlayPinnedLine ? (
+          <Button type="button" variant="outline" className={styles.compactButton} onClick={onPlayPinnedLine}>
+            Play pinned line
+          </Button>
+        ) : null}
       </div>
       <label className={styles.transportSlider}>
         <span>Tempo <span>{tempo} BPM</span></span>

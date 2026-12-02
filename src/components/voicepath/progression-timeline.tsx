@@ -12,6 +12,7 @@ type ProgressionTimelineProps = {
   upcomingEventId?: string;
   auditionEventId?: string;
   pins: Pins;
+  playingPinEventId?: string;
   loop: LoopRange | null;
   onSelect: (event: ChordEvent) => void;
 };
@@ -22,6 +23,7 @@ export function ProgressionTimeline({
   upcomingEventId,
   auditionEventId,
   pins,
+  playingPinEventId,
   loop,
   onSelect,
 }: ProgressionTimelineProps) {
@@ -46,6 +48,7 @@ export function ProgressionTimeline({
         const bar = Math.floor(event.startBeat / BEATS_PER_BAR) + 1;
         const beat = event.startBeat % BEATS_PER_BAR + 1;
         const pin = pins.get(event.id);
+        const pinPlaying = event.id === playingPinEventId;
         const inLoop = loop && event.startBeat >= loop.startBeat && event.startBeat < loop.endBeat;
 
         return (
@@ -70,7 +73,9 @@ export function ProgressionTimeline({
                 Bar {bar} · Beat {beat} · {event.durationBeats} {event.durationBeats === 1 ? "beat" : "beats"}
               </span>
               {pin ? (
-                <span className={styles.timelinePin}>Pinned {pinNoteName(pin, analyzeChord(event.symbol))} · {pinLocation(pin)}</span>
+                <span className={styles.timelinePin} data-playing={pinPlaying || undefined}>
+                  {pinPlaying ? "Playing pin" : "Pinned"} {pinNoteName(pin, analyzeChord(event.symbol))} · {pinLocation(pin)}
+                </span>
               ) : null}
               {inLoop ? <span className={styles.chordLoop}>In loop</span> : null}
             </Button>

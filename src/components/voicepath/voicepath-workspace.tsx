@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AudioLines, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createBrowserAudio, type AuditionResult } from "@/lib/music/browser-audio";
-import { restoreSession, saveSession, STARTER_SESSION } from "@/lib/music/browser-session";
+import { captureComposition, restoreDraft, restoreSession, saveSession, STARTER_SESSION } from "@/lib/music/browser-session";
 import { compileComparison } from "@/lib/music/comparison";
 import { sameFret, type FretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible, type FretRange } from "@/lib/music/fret-window";
@@ -12,7 +12,7 @@ import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway, type PathwayOption
 import { type PinIssue, type Pins, reconcilePins, setPin } from "@/lib/music/pins";
 import { chordIndexAtBeat, compilePlayback } from "@/lib/music/playback";
 import { type Loop, type LoopRange } from "@/lib/music/playback-loop";
-import { BEATS_PER_BAR, type ChordEvent, editProgression, STARTER_PROGRESSION, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
+import { BEATS_PER_BAR, type ChordEvent, editProgression, STARTER_PROGRESSION } from "@/lib/music/progression";
 import { PROGRESSION_EXAMPLES, type ProgressionExample } from "@/lib/music/progression-examples";
 import { AuditionButton } from "./audition-button";
 import { ExamplePicker } from "./example-picker";
@@ -46,6 +46,12 @@ function initialPhoneLayout() {
   return true;
 }
 
+function revealFret(range: FretRange, fret: number, phone: boolean) {
+  if (isFretVisible(range, fret)) return range;
+  return phone ? getPhoneFretRange(fret < range.first ? fret : fret - (range.last - range.first))
+    : { first: Math.min(range.first, fret), last: Math.max(range.last, fret) };
+}
+
 export function VoicePathWorkspace() {
   const canRestore = useSyncExternalStore(subscribeToHydration, browserReady, serverPending);
   return <WorkspaceSession key={String(canRestore)} canRestore={canRestore} />;
@@ -57,9 +63,10 @@ function serverPending() { return false; }
 
 function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   const [initial] = useState(() => canRestore ? restoreSession() : STARTER_SESSION);
-  const [progression, setProgression] = useState(() => editProgression(STARTER_PROGRESSION_STATE, initial.chart));
+  const [draft] = useState(() => restoreDraft(initial));
+  const [progression, setProgression] = useState(draft.progression);
   const [source, setSource] = useState<{ position: FretPosition; eventId?: string }>({ position: starterExample.source });
-  const [pins, setPins] = useState<Pins>(() => new Map());
+  const [pins, setPins] = useState<Pins>(draft.pins);
   const [loop, setLoop] = useState<Loop | null>(null);
   const [pinIssues, setPinIssues] = useState<readonly PinIssue[]>([]);
   const [pathChoice, setPathChoice] = useState<{ context: string; position: FretPosition } | null>(null);
@@ -74,22 +81,26 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   const phone = useSyncExternalStore(subscribeToPhoneLayout, usesPhoneLayout, initialPhoneLayout);
   useEffect(() => audio.dispose, [audio]);
   useEffect(() => subscribeToPhoneLayout(stopComparison), [stopComparison]);
-  const range = phone ? phoneRange : desktopRange;
-  const plan = useMemo(() => compilePlayback(progression.events), [progression.events]);
+  const preferredRange = phone ? phoneRange : desktopRange;
+  const { committedChart, events, nextEventNumber } = progression;
+  const plan = useMemo(() => compilePlayback(events, pins), [events, pins]);
   const transport = useTransport({
     plan, audio, muted: audioMuted, loop,
     initialBeat: initial.chart === STARTER_SESSION.chart ? STARTER_PROGRESSION[starterExample.startingChordIndex].startBeat : 0,
     initialTempo: initial.tempo, initialMetronome: initial.metronome, onAudioUnavailable: setAudioUnavailable,
   });
   const { tempo, metronome } = transport;
-  const { committedChart } = progression;
   useEffect(() => {
-    if (canRestore) saveSession({ chart: committedChart, desktopRange, phoneStart: phoneRange.first, tempo, metronome, muted: audioMuted });
-  }, [canRestore, committedChart, desktopRange, phoneRange.first, tempo, metronome, audioMuted]);
+    if (canRestore) saveSession({ chart: committedChart, desktopRange, phoneStart: phoneRange.first, tempo, metronome, muted: audioMuted,
+      composition: captureComposition(events, nextEventNumber, pins) });
+  }, [canRestore, committedChart, desktopRange, events, nextEventNumber, phoneRange.first, pins, tempo, metronome, audioMuted]);
   const activeIndex = chordIndexAtBeat(plan, transport.beat);
   const activeEvent = plan.chords[activeIndex];
   const upcomingEvent = plan.chords[activeIndex + 1];
   const currentPin = activeEvent ? pins.get(activeEvent.id) : undefined;
+  const playingPin = transport.playingPins ? currentPin : undefined;
+  const range = useMemo(() => playingPin ? revealFret(preferredRange, playingPin.fret, phone) : preferredRange,
+    [preferredRange, playingPin, phone]);
   const upcomingPin = upcomingEvent ? pins.get(upcomingEvent.id) : undefined;
   const changingChord = source.eventId !== activeEvent?.id;
   const selected = changingChord && currentPin ? currentPin : source.position;
@@ -163,10 +174,9 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
     const pin = pins.get(event.id);
     if (pin) {
       setSource({ position: pin, eventId: event.id });
-      if (!isFretVisible(range, pin.fret)) {
-        if (phone) setPhoneRange(getPhoneFretRange(pin.fret < range.first ? pin.fret : pin.fret - (range.last - range.first)));
-        else setDesktopRange({ first: Math.min(range.first, pin.fret), last: Math.max(range.last, pin.fret) });
-      }
+      const visibleRange = revealFret(preferredRange, pin.fret, phone);
+      if (phone) setPhoneRange(visibleRange);
+      else setDesktopRange(visibleRange);
     }
     if (loop && (event.startBeat < loop.startBeat || event.startBeat >= loop.endBeat)) {
       setLoop(null);
@@ -193,6 +203,12 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
     stopComparison();
     transport.cue(transport.readPosition());
     setLoop(null);
+  }
+
+  function playPinnedLine() {
+    stopComparison();
+    setLoop(null);
+    transport.playFromStart();
   }
 
   function updatePin(eventId: string, position: FretPosition | null) {
@@ -281,13 +297,15 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
                 ) : null}
               </div>
             </div>
-            <TransportControls transport={transport} endBeat={plan.endBeat} loop={loop} comparing={comparison !== null} onInteract={stopComparison} />
+            <TransportControls transport={transport} endBeat={plan.endBeat} loop={loop} comparing={comparison !== null} onInteract={stopComparison}
+              onPlayPinnedLine={pins.size ? playPinnedLine : undefined} />
             <ProgressionTimeline
               events={progression.events}
               activeEventId={activeEvent?.id}
               upcomingEventId={upcomingEvent?.id}
               auditionEventId={comparison?.phase === "source" ? activeEvent?.id : comparison ? upcomingEvent?.id : undefined}
               pins={pins}
+              playingPinEventId={playingPin ? activeEvent?.id : undefined}
               loop={loop}
               onSelect={selectChord}
             />
@@ -353,7 +371,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
             onChange={changeFretRange}
           />
           <Fretboard range={range} selected={visibleSelection} destinations={destinations} target={target}
-            sounding={comparison?.phase === "source" ? visibleSelection : comparison?.destination ?? null}
+            sounding={comparison?.phase === "source" ? visibleSelection : comparison?.destination ?? playingPin ?? null}
             currentPin={currentPin} upcomingPin={upcomingPin}
             pickingSource={pickingSource} transition={transition} onSelect={selectFret} onSelectTarget={selectTarget}
           />

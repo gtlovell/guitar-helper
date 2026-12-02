@@ -1,4 +1,5 @@
 import { analyzeChord, type ChordAnalysis } from "./chord";
+import type { Pins } from "./pins";
 import { BEATS_PER_BAR, type ChordEvent } from "./progression";
 
 export const TEMPO = { min: 40, max: 220, initial: 100 } as const;
@@ -9,6 +10,7 @@ export type PlaybackNote = Readonly<{ midi: number; startBeat: number; endBeat: 
 export type PlaybackPlan = Readonly<{
   chords: readonly PlaybackChord[];
   clicks: readonly { beat: number; accent: boolean }[];
+  lead: readonly PlaybackNote[];
   endBeat: number;
 }>;
 
@@ -21,12 +23,16 @@ type PlaybackTracks = { chordLevel?: number; clickLevel?: number; lead?: readonl
 
 export type PlaybackClock = Readonly<{ beat: number; time: number; tempo: number }>;
 
-export function compilePlayback(events: readonly ChordEvent[]): PlaybackPlan {
+export function compilePlayback(events: readonly ChordEvent[], pins?: Pins): PlaybackPlan {
   const last = events.at(-1);
   const endBeat = last ? last.startBeat + last.durationBeats : 0;
   return {
     chords: events.map((event) => ({ ...event, analysis: analyzeChord(event.symbol) })),
     clicks: Array.from({ length: endBeat }, (_, beat) => ({ beat, accent: beat % BEATS_PER_BAR === 0 })),
+    lead: events.flatMap(({ id, startBeat, durationBeats }) => {
+      const pin = pins?.get(id);
+      return pin ? [{ midi: pin.pitch.midi, startBeat, endBeat: startBeat + durationBeats }] : [];
+    }),
     endBeat,
   };
 }
@@ -47,7 +53,7 @@ export function playbackSounds(
   secondsPerBeat: number,
   metronome: boolean,
   includeCurrent: boolean,
-  { chordLevel = 1, clickLevel = 1, lead = [], endBeat = plan.endBeat }: PlaybackTracks = {},
+  { chordLevel = 1, clickLevel = 1, lead = plan.lead, endBeat = plan.endBeat }: PlaybackTracks = {},
 ): PlaybackSound[] {
   const sounds: PlaybackSound[] = [];
   for (let index = Math.max(0, chordIndexAtBeat(plan, Math.max(playhead, fromBeat))); chordLevel > 0 && index < plan.chords.length; index += 1) {

@@ -1,33 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
-
-type Voice = { frequency: number; start: number; stops: number[] };
-type AudioProbe = Window & { comparisonVoices?: Voice[] };
-
-async function observeAudio(page: Page) {
-  await page.addInitScript(() => {
-    const voices: Voice[] = [];
-    (window as AudioProbe).comparisonVoices = voices;
-    const createOscillator = AudioContext.prototype.createOscillator;
-    AudioContext.prototype.createOscillator = function () {
-      const oscillator = createOscillator.call(this);
-      const voice = { frequency: 0, start: 0, stops: [] as number[] };
-      voices.push(voice);
-      const tune = oscillator.frequency.setValueAtTime.bind(oscillator.frequency);
-      const start = oscillator.start.bind(oscillator);
-      const stop = oscillator.stop.bind(oscillator);
-      oscillator.frequency.setValueAtTime = (frequency, time) => {
-        voice.frequency = frequency;
-        return tune(frequency, time);
-      };
-      oscillator.start = (when = 0) => { voice.start = when; start(when); };
-      oscillator.stop = (when = 0) => { voice.stops.push(when); stop(when); };
-      return oscillator;
-    };
-  });
-}
+import { expect, test } from "@playwright/test";
+import { observeAudio } from "./audio-probe";
 
 test("replays all three jazz moves over the same change and cancels a superseded comparison", async ({ page }) => {
-  await observeAudio(page);
+  const voices = await observeAudio(page);
   await page.goto("/");
   await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
   const board = page.getByRole("group", { name: "Fret positions" });
@@ -35,7 +10,6 @@ test("replays all three jazz moves over the same change and cancels a superseded
   const choices = page.getByRole("list", { name: "Recommended destinations" });
   const compare = (note: string) => choices.getByRole("button", { name: `Compare ${note}`, exact: true });
   const stop = (note: string) => choices.getByRole("button", { name: `Stop ${note}`, exact: true });
-  const voices = () => page.evaluate(() => (window as AudioProbe).comparisonVoices ?? []);
   const playhead = page.getByRole("slider", { name: "Playhead" });
 
   await compare("C4").click();

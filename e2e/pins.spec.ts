@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { observeAudio } from "./audio-probe";
 
 test("pins an alternate fingering, continues from it, then replaces and removes the pin", async ({ page, isMobile }) => {
   const activate = (locator: Locator) => isMobile ? locator.tap() : locator.click();
@@ -52,4 +53,55 @@ test("reports pins affected by an edit and keeps the valid choices", async ({ pa
   await expect(timeline.getByRole("button", { name: /^D Next/ })).not.toContainText("Pinned");
   await page.getByRole("button", { name: "Dismiss pin changes" }).click();
   await expect(page.getByRole("status", { name: "Pin changes" })).toHaveCount(0);
+});
+
+test("restores a pinned split-bar line, highlights it in playback, and replays a replacement", async ({ page, isMobile }) => {
+  const activate = (locator: Locator) => isMobile ? locator.tap() : locator.click();
+  const voices = await observeAudio(page);
+  await page.goto("/");
+  const ready = () => expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
+  await ready();
+  const chart = page.getByRole("textbox", { name: "Chord chart" });
+  const timeline = page.getByRole("list", { name: "Progression chords" });
+  const chord = (name: RegExp) => timeline.getByRole("button", { name });
+  const board = page.getByRole("group", { name: "Fret positions" });
+  const playLine = page.getByRole("button", { name: "Play pinned line" });
+  const stop = page.getByRole("button", { name: "Stop", exact: true });
+  const frequency = (note: number) => (voice: { frequency: number }) => Math.round(voice.frequency) === note;
+
+  await chart.fill("| Dm7 G7 | Cmaj7 |");
+  await activate(chord(/^G7/));
+  await activate(board.getByRole("button", { name: /^High E string, fret 2,/ }));
+  await activate(page.getByRole("button", { name: /^Pin F[#♯]4 to G7$/ }));
+  await activate(chord(/^Cmaj7/));
+  await activate(board.getByRole("button", { name: /^B string, fret 1,/ }));
+  await activate(page.getByRole("button", { name: "Pin C4 to Cmaj7" }));
+  await chart.fill("| Dm7 G7 | H7 |");
+  await expect(chart).toHaveAttribute("aria-invalid", "true");
+  await page.reload();
+  await ready();
+  await expect(chart).toHaveValue("| Dm7 G7 | Cmaj7 |");
+  await expect(chord(/^G7/)).toContainText("High E string · Fret 2");
+  await expect(chord(/^Cmaj7/)).toContainText("B string · Fret 1");
+
+  await activate(playLine);
+  await expect(chord(/^Dm7 Current/)).not.toContainText("Playing pin");
+  await expect(chord(/^G7 Current/)).toContainText("Playing pin");
+  await expect(board.getByRole("button", { name: /^High E string, fret 2,.*sounding.*pinned to G7/ })).toBeVisible();
+  await expect(chord(/^Cmaj7 Current/)).toContainText("Playing pin C4");
+  await expect(board.getByRole("button", { name: /^B string, fret 1, C4.*sounding.*pinned to Cmaj7/ })).toBeVisible();
+  const firstPlayback = await voices();
+  expect(firstPlayback.findIndex(frequency(370))).toBe(8);
+  expect(firstPlayback[8].start - firstPlayback[0].start).toBeCloseTo(1.2, 1);
+  await activate(stop);
+
+  await activate(chord(/^G7/));
+  await activate(board.getByRole("button", { name: /^High E string, fret 4,/ }));
+  await activate(page.getByRole("button", { name: /^Replace G7 pin with G[#♯]4$/ }));
+  const replacementStart = (await voices()).length;
+  await activate(playLine);
+  await expect(chord(/^G7 Current/)).toContainText(/Playing pin G[#♯]4/);
+  const replacement = (await voices()).slice(replacementStart);
+  expect(replacement.some(frequency(415))).toBe(true);
+  expect(replacement.some(frequency(370))).toBe(false);
 });
