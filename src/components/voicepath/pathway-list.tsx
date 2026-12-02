@@ -1,7 +1,9 @@
+import { Fragment } from "react";
 import type { ChordTransition } from "@/lib/music/chord";
 import { type FretPosition, sameFret, STANDARD_TUNING } from "@/lib/music/fretboard";
-import { FEATURED_PATHWAY_COUNT, type PathwayOption, type PathwayPosition } from "@/lib/music/pathway";
+import { FEATURED_PATHWAY_COUNT, type PathwayOption, type PathwayPosition, type PathwayPreference } from "@/lib/music/pathway";
 import { AuditionButton } from "./audition-button";
+import { PathwayPreferenceControl } from "./pathway-preference-control";
 import type { PinActions } from "./pin-controls";
 import { VoiceLeadingInspector } from "./voice-leading-inspector";
 import styles from "./voicepath.module.css";
@@ -89,6 +91,9 @@ function PathwayRow({ option, selected, onSelect, audioMuted, playing, onCompare
 }
 
 type PathwayListProps = {
+  contextKey: string;
+  preference: PathwayPreference;
+  onChangePreference: (preference: PathwayPreference) => void;
   options: readonly PathwayOption[];
   selection: { option: PathwayOption; destination: PathwayPosition } | null;
   hasSource: boolean;
@@ -102,7 +107,7 @@ type PathwayListProps = {
   pinActions?: PinActions;
 };
 
-export function PathwayList({ options, selection, hasSource, transition, audioMuted, onAudition, onSelect, playing, onCompare, onStopComparison, pinActions }: PathwayListProps) {
+export function PathwayList({ contextKey, preference, onChangePreference, options, selection, hasSource, transition, audioMuted, onAudition, onSelect, playing, onCompare, onStopComparison, pinActions }: PathwayListProps) {
   const { current, upcoming } = transition;
   const featured = options.slice(0, FEATURED_PATHWAY_COUNT);
   const remaining = options.slice(FEATURED_PATHWAY_COUNT);
@@ -123,8 +128,9 @@ export function PathwayList({ options, selection, hasSource, transition, audioMu
           <h2 id="pathways-title">Pathway options</h2>
           {upcoming ? <p>To {upcoming.symbol}</p> : null}
         </div>
+        <PathwayPreferenceControl preference={preference} onChange={onChangePreference} />
         {options.length ? (
-          <>
+          <Fragment key={contextKey}>
             <ol className={styles.pathwayGrid} aria-label="Recommended destinations">
               {featured.map(renderRow)}
             </ol>
@@ -136,7 +142,7 @@ export function PathwayList({ options, selection, hasSource, transition, audioMu
                 </ol>
               </details>
             ) : null}
-          </>
+          </Fragment>
         ) : (
           <p className={styles.pathwayPosition}>{emptyMessage}</p>
         )}

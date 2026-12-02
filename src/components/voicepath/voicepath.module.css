@@ -207,7 +207,8 @@
   accent-color: var(--accent);
 }
 
-.loopActions select {
+.loopActions select,
+.pathwayPreference select {
   margin-left: 0.18rem;
   padding: 0.2rem 0.35rem;
   border: 1px solid #c1b9a9;
@@ -776,6 +777,23 @@
   align-items: start;
   gap: 0.75rem;
   margin-top: 0.75rem;
+}
+
+.pathwayPreference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.65rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.82rem;
+}
+
+.pathwayPreference label {
+  font-weight: 650;
+}
+
+.pathwayPreference p {
+  color: var(--muted-ink);
 }
 
 .pathwayGrid {

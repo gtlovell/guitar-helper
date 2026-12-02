@@ -70,3 +70,28 @@ it("keeps the blues common tone and favors the third over a similarly distant se
 
   expect(ranked.slice(0, FEATURED_PATHWAY_COUNT).map(({ targetPitch }) => targetPitch.midi)).toEqual([57, 62, 66]);
 });
+
+it("offers closer motion and more harmonic color without changing the playable pitch groups", () => {
+  const orders = [];
+  for (const id of ["jazz", "pop", "blues"]) {
+    const { example, chords } = loadExample(id);
+    const transition = { current: chords[example.startingChordIndex], upcoming: chords[example.startingChordIndex + 1] };
+    const rank = (mode: "smooth" | "balanced" | "harmonicColor") => rankPathways(example.source, transition, firstPosition, mode);
+    const balanced = rank("balanced");
+    const smooth = rank("smooth");
+    const color = rank("harmonicColor");
+
+    expect(balanced).toEqual(rankPathways(example.source, transition, firstPosition));
+    for (const options of [smooth, color]) {
+      expect(options).toHaveLength(balanced.length);
+      expect(new Map(options.map((option) => [option.targetPitch.midi, option.positions])))
+        .toEqual(new Map(balanced.map((option) => [option.targetPitch.midi, option.positions])));
+    }
+    orders.push([balanced, smooth, color].map((options) => options.slice(0, 3).map(({ targetPitch }) => targetPitch.midi)));
+  }
+  expect(orders).toEqual([
+    [[60, 59, 55], [59, 60, 55], [60, 59, 52]], // Jazz: Smooth holds B3, Harmonic color suggests E3.
+    [[67, 62, 59], [67, 62, 59], [67, 62, 59]], // Pop: Each mode retains the G4 hold.
+    [[61, 57, 64], [61, 57, 64], [61, 57, 55]], // Blues: Harmonic color suggests the seventh (G3).
+  ]);
+});

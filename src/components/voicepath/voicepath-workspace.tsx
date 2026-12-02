@@ -8,7 +8,7 @@ import { restoreSession, saveSession, STARTER_SESSION } from "@/lib/music/browse
 import { compileComparison } from "@/lib/music/comparison";
 import { sameFret, type FretPosition } from "@/lib/music/fretboard";
 import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible, type FretRange } from "@/lib/music/fret-window";
-import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway, type PathwayOption, type PathwayPosition } from "@/lib/music/pathway";
+import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway, type PathwayOption, type PathwayPosition, type PathwayPreference } from "@/lib/music/pathway";
 import { type PinIssue, type Pins, reconcilePins, setPin } from "@/lib/music/pins";
 import { chordIndexAtBeat, compilePlayback } from "@/lib/music/playback";
 import { type Loop, type LoopRange } from "@/lib/music/playback-loop";
@@ -63,6 +63,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   const [loop, setLoop] = useState<Loop | null>(null);
   const [pinIssues, setPinIssues] = useState<readonly PinIssue[]>([]);
   const [pathChoice, setPathChoice] = useState<{ context: string; position: FretPosition } | null>(null);
+  const [preference, setPreference] = useState<PathwayPreference>("balanced");
   const [pickingSource, setPickingSource] = useState(false);
   const [desktopRange, setDesktopRange] = useState(initial.desktopRange);
   const [phoneRange, setPhoneRange] = useState(() => getPhoneFretRange(initial.phoneStart));
@@ -95,11 +96,10 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   if (changingChord) setSource({ position: selected, eventId: activeEvent?.id });
   const visibleSelection = isFretVisible(range, selected.fret) ? selected : null;
   const currentChord = activeEvent?.analysis ?? null;
-  const transition = {
-    current: currentChord,
-    upcoming: upcomingEvent?.analysis ?? null,
-  };
-  const pathways = visibleSelection ? rankPathways(visibleSelection, transition, range) : [];
+  const upcomingChord = upcomingEvent?.analysis ?? null;
+  const transition = useMemo(() => ({ current: currentChord, upcoming: upcomingChord }), [currentChord, upcomingChord]);
+  const pathways = useMemo(() => visibleSelection ? rankPathways(visibleSelection, transition, range, preference) : [],
+    [visibleSelection, transition, range, preference]);
   const pathContext = [activeEvent?.id, activeEvent?.symbol, upcomingEvent?.id, upcomingEvent?.symbol, selected.string, selected.fret].join(":");
   const matchingChoice = pathChoice?.context === pathContext ? pathChoice.position : undefined;
   if (pathChoice && !matchingChoice) setPathChoice(null);
@@ -363,7 +363,9 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
           </p>
         </section>
         <PathwayList
-          key={pathContext}
+          contextKey={pathContext}
+          preference={preference}
+          onChangePreference={(next) => { stopComparison(); setPreference(next); }}
           options={pathways}
           selection={pathway}
           hasSource={visibleSelection !== null}

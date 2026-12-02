@@ -20,6 +20,7 @@ export type PathwayOption = Readonly<{
 }>;
 
 export const FEATURED_PATHWAY_COUNT = 3;
+export type PathwayPreference = "balanced" | "smooth" | "harmonicColor";
 
 export function selectPathway(options: readonly PathwayOption[], choice?: FretPosition) {
   const option = options.find(({ targetPitch }) => targetPitch.midi === choice?.pitch.midi) ?? options[0];
@@ -45,19 +46,31 @@ function positionEffort(position: PathwayPosition) {
   return Math.abs(position.fretDelta) + 2 * Math.abs(position.stringDelta);
 }
 
-function musicalScore({ sourceTone, targetTone, intervalSemitones, sharedPitchClass }: PathwayOption, transition: ChordTransition) {
+function musicalScore(
+  { sourceTone, targetTone, intervalSemitones, sharedPitchClass, positions }: PathwayOption,
+  transition: ChordTransition,
+  preference: PathwayPreference,
+) {
   const distance = Math.abs(intervalSemitones);
   const registerPenalty = 4 * Math.floor(distance / 12);
   const resolution = classifyDominantResolution(transition, sourceTone?.degree, targetTone.degree, intervalSemitones);
   const resolutionBonus = resolution ? 5 : 0;
   const commonToneBonus = distance === 0 && sharedPitchClass ? 3 : 0;
-  return targetWeight[targetTone.degree] + resolutionBonus + commonToneBonus - 2 * distance - registerPenalty;
+  const balanced = targetWeight[targetTone.degree] + resolutionBonus + commonToneBonus - 2 * distance - registerPenalty;
+  if (preference === "smooth") return balanced - 4 * distance - positionEffort(positions[0]);
+  if (preference === "harmonicColor") {
+    const degree = targetTone.degree;
+    const color = degree === "3" || degree === "b3" ? 8 : degree === "7" || degree === "b7" ? 5 : 0;
+    return balanced + color + resolutionBonus;
+  }
+  return balanced;
 }
 
 export function rankPathways(
   source: FretPosition,
   transition: ChordTransition,
   range: FretRange,
+  preference: PathwayPreference = "balanced",
 ): PathwayOption[] {
   const { current, upcoming } = transition;
   if (!upcoming || !isFretVisible(range, source.fret)) return [];
@@ -112,7 +125,7 @@ export function rankPathways(
       positions,
     };
   }).sort((a, b) =>
-    musicalScore(b, transition) - musicalScore(a, transition)
+    musicalScore(b, transition, preference) - musicalScore(a, transition, preference)
     || Math.abs(a.intervalSemitones) - Math.abs(b.intervalSemitones)
     || a.targetPitch.midi - b.targetPitch.midi
   );
