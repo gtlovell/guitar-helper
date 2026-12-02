@@ -182,6 +182,46 @@
   outline-offset: 2px;
 }
 
+.loopControls {
+  margin-top: 0.65rem;
+  color: #29342f;
+  font-size: 0.82rem;
+}
+
+.loopControls summary {
+  width: fit-content;
+  padding-block: 0.35rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.loopActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.45rem;
+}
+
+.loopActions input {
+  accent-color: var(--accent);
+}
+
+.loopActions select {
+  margin-left: 0.18rem;
+  padding: 0.2rem 0.35rem;
+  border: 1px solid #c1b9a9;
+  border-radius: 0.35rem;
+  background: #fffdf8;
+}
+
+.loopLevels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.55rem;
+}
+
 .timeline {
   display: grid;
   grid-auto-columns: minmax(8.25rem, 1fr);
@@ -234,6 +274,16 @@
 .chord[data-auditioning] {
   outline: 2px dashed var(--accent);
   outline-offset: -3px;
+}
+
+.chord[data-in-loop] {
+  box-shadow: inset 0 -2px var(--accent);
+}
+
+.chordLoop {
+  grid-column: 1 / -1;
+  color: var(--muted-ink);
+  font-size: 0.7rem;
 }
 
 .chordSymbol {

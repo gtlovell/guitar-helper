@@ -11,6 +11,7 @@ import { FULL_FRET_RANGE, getPhoneFretRange, isFretVisible, type FretRange } fro
 import { FEATURED_PATHWAY_COUNT, rankPathways, selectPathway, type PathwayOption, type PathwayPosition } from "@/lib/music/pathway";
 import { type PinIssue, type Pins, reconcilePins, setPin } from "@/lib/music/pins";
 import { chordIndexAtBeat, compilePlayback } from "@/lib/music/playback";
+import { type Loop, type LoopRange } from "@/lib/music/playback-loop";
 import { BEATS_PER_BAR, type ChordEvent, editProgression, STARTER_PROGRESSION, STARTER_PROGRESSION_STATE } from "@/lib/music/progression";
 import { PROGRESSION_EXAMPLES, type ProgressionExample } from "@/lib/music/progression-examples";
 import { AuditionButton } from "./audition-button";
@@ -18,6 +19,7 @@ import { ExamplePicker } from "./example-picker";
 import { Fretboard } from "./fretboard";
 import { FretboardLegend } from "./fretboard-legend";
 import { FretWindowControls } from "./fret-window-controls";
+import { LoopControls } from "./loop-controls";
 import { NoteDetails } from "./note-details";
 import { PathwayList } from "./pathway-list";
 import { ProgressionEditor } from "./progression-editor";
@@ -58,6 +60,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   const [progression, setProgression] = useState(() => editProgression(STARTER_PROGRESSION_STATE, initial.chart));
   const [source, setSource] = useState<{ position: FretPosition; eventId?: string }>({ position: starterExample.source });
   const [pins, setPins] = useState<Pins>(() => new Map());
+  const [loop, setLoop] = useState<Loop | null>(null);
   const [pinIssues, setPinIssues] = useState<readonly PinIssue[]>([]);
   const [pathChoice, setPathChoice] = useState<{ context: string; position: FretPosition } | null>(null);
   const [pickingSource, setPickingSource] = useState(false);
@@ -73,7 +76,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
   const range = phone ? phoneRange : desktopRange;
   const plan = useMemo(() => compilePlayback(progression.events), [progression.events]);
   const transport = useTransport({
-    plan, audio, muted: audioMuted,
+    plan, audio, muted: audioMuted, loop,
     initialBeat: initial.chart === STARTER_SESSION.chart ? STARTER_PROGRESSION[starterExample.startingChordIndex].startBeat : 0,
     initialTempo: initial.tempo, initialMetronome: initial.metronome, onAudioUnavailable: setAudioUnavailable,
   });
@@ -165,7 +168,31 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
         else setDesktopRange({ first: Math.min(range.first, pin.fret), last: Math.max(range.last, pin.fret) });
       }
     }
-    transport.seek(event.startBeat);
+    if (loop && (event.startBeat < loop.startBeat || event.startBeat >= loop.endBeat)) {
+      setLoop(null);
+      transport.cue(event.startBeat);
+    } else {
+      transport.seek(event.startBeat);
+    }
+  }
+
+  function setLoopRange(next: LoopRange) {
+    stopComparison();
+    const lead = pathway && activeEvent && upcomingEvent
+      && activeEvent.startBeat >= next.startBeat && upcomingEvent.startBeat < next.endBeat
+      ? [{ midi: pathway.option.source.pitch.midi, startBeat: activeEvent.startBeat,
+        endBeat: pathway.destination.samePosition ? upcomingEvent.startBeat + upcomingEvent.durationBeats : upcomingEvent.startBeat },
+      ...(pathway.destination.samePosition ? [] : [{ midi: pathway.destination.position.pitch.midi, startBeat: upcomingEvent.startBeat,
+        endBeat: upcomingEvent.startBeat + upcomingEvent.durationBeats }])]
+      : undefined;
+    transport.cue(next.startBeat);
+    setLoop({ ...next, lead });
+  }
+
+  function clearLoop() {
+    stopComparison();
+    transport.cue(transport.readPosition());
+    setLoop(null);
   }
 
   function updatePin(eventId: string, position: FretPosition | null) {
@@ -185,7 +212,12 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
       stopComparison();
       applyPinChanges(next.events);
       const cue = next.events.find(({ id }) => id === next.activeEventId) ?? next.events[0];
-      transport.seek(cue.startBeat);
+      if (loop) {
+        setLoop(null);
+        transport.cue(cue.startBeat);
+      } else {
+        transport.seek(cue.startBeat);
+      }
     }
     setProgression(next);
   }
@@ -196,6 +228,7 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
     stopComparison();
     applyPinChanges(next.events);
     transport.cue(chord.startBeat);
+    setLoop(null);
     setProgression({ ...next, activeEventId: chord.id });
     setSource({ position: example.source, eventId: chord.id });
     setDesktopRange(FULL_FRET_RANGE);
@@ -248,15 +281,23 @@ function WorkspaceSession({ canRestore }: { canRestore: boolean }) {
                 ) : null}
               </div>
             </div>
-            <TransportControls transport={transport} endBeat={plan.endBeat} comparing={comparison !== null} onInteract={stopComparison} />
+            <TransportControls transport={transport} endBeat={plan.endBeat} loop={loop} comparing={comparison !== null} onInteract={stopComparison} />
             <ProgressionTimeline
               events={progression.events}
               activeEventId={activeEvent?.id}
               upcomingEventId={upcomingEvent?.id}
               auditionEventId={comparison?.phase === "source" ? activeEvent?.id : comparison ? upcomingEvent?.id : undefined}
               pins={pins}
+              loop={loop}
               onSelect={selectChord}
             />
+            <LoopControls key={plan.endBeat} loop={loop} barCount={plan.endBeat / BEATS_PER_BAR}
+              canLoopChange={Boolean(upcomingEvent)} transport={transport} onSetRange={setLoopRange} onClear={clearLoop}
+              onLoopChange={() => {
+                if (activeEvent && upcomingEvent) setLoopRange({
+                  startBeat: activeEvent.startBeat, endBeat: upcomingEvent.startBeat + upcomingEvent.durationBeats,
+                });
+              }} />
             <ExamplePicker onLoad={loadExample} />
             <ProgressionEditor
               draft={progression.draft}

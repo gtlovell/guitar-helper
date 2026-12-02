@@ -1,8 +1,25 @@
 import { expect, it } from "vitest";
 import { compilePlayback, chordIndexAtBeat, playbackSounds, readPlayhead } from "./playback";
 import { editProgression, STARTER_PROGRESSION_STATE } from "./progression";
+import { loopPlaybackSounds, loopPosition } from "./playback-loop";
 
 const splitChart = editProgression(STARTER_PROGRESSION_STATE, "| Dm7 G7 | Cmaj7 |");
+
+it("schedules a split-bar loop across the repeat without replaying the count-in", () => {
+  const plan = compilePlayback(splitChart.events);
+  const loop = { startBeat: 2, endBeat: 8 };
+  const mix = { chordLevel: 0.5, clickLevel: 0, metronome: true };
+  expect(loopPosition(loop, 8.25)).toBe(2.25);
+  expect(loopPlaybackSounds(plan, loop, 7.9, 8.1, 7.9, 0.5, mix, false)).toEqual([
+    expect.objectContaining({ kind: "chord", chord: expect.objectContaining({ symbol: "G7" }), gain: 0.5, offset: expect.closeTo(0.05) }),
+  ]);
+  expect(loopPlaybackSounds(plan, loop, -2, -1.8, -2, 1, { ...mix, clickLevel: 0.3 }, true)).toEqual([
+    { kind: "click", accent: true, offset: 0, gain: 0.3 },
+  ]);
+  expect(loopPlaybackSounds(plan, loop, 7.9, 8.1, 7.9, 1, { ...mix, chordLevel: 0, clickLevel: 1 }, false)).toEqual([
+    { kind: "click", accent: false, offset: expect.closeTo(0.1) },
+  ]);
+});
 
 it("uses the chart's split bars for both chord highlights and scheduled backing", () => {
   const plan = compilePlayback(splitChart.events);

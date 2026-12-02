@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { analyzeChord } from "@/lib/music/chord";
 import { pinLocation, pinNoteName, type Pins } from "@/lib/music/pins";
+import type { LoopRange } from "@/lib/music/playback-loop";
 import { BEATS_PER_BAR, type ChordEvent } from "@/lib/music/progression";
 import styles from "./voicepath.module.css";
 
@@ -11,6 +12,7 @@ type ProgressionTimelineProps = {
   upcomingEventId?: string;
   auditionEventId?: string;
   pins: Pins;
+  loop: LoopRange | null;
   onSelect: (event: ChordEvent) => void;
 };
 
@@ -20,6 +22,7 @@ export function ProgressionTimeline({
   upcomingEventId,
   auditionEventId,
   pins,
+  loop,
   onSelect,
 }: ProgressionTimelineProps) {
   const list = useRef<HTMLOListElement>(null);
@@ -43,6 +46,7 @@ export function ProgressionTimeline({
         const bar = Math.floor(event.startBeat / BEATS_PER_BAR) + 1;
         const beat = event.startBeat % BEATS_PER_BAR + 1;
         const pin = pins.get(event.id);
+        const inLoop = loop && event.startBeat >= loop.startBeat && event.startBeat < loop.endBeat;
 
         return (
           <li key={event.id}>
@@ -52,6 +56,7 @@ export function ProgressionTimeline({
               className={styles.chord}
               data-event-id={event.id}
               data-auditioning={isAuditioning || undefined}
+              data-in-loop={inLoop || undefined}
               aria-current={isCurrent ? "step" : undefined}
               onClick={() => onSelect(event)}
             >
@@ -67,6 +72,7 @@ export function ProgressionTimeline({
               {pin ? (
                 <span className={styles.timelinePin}>Pinned {pinNoteName(pin, analyzeChord(event.symbol))} · {pinLocation(pin)}</span>
               ) : null}
+              {inLoop ? <span className={styles.chordLoop}>In loop</span> : null}
             </Button>
           </li>
         );

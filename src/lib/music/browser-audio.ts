@@ -45,10 +45,10 @@ function scheduleVoice({ context, output, voices }: AudioBatch, frequency: numbe
   oscillator.stop(end);
 }
 
-function scheduleNotes(batch: AudioBatch, notes: readonly number[], start: number, duration: number) {
+function scheduleNotes(batch: AudioBatch, notes: readonly number[], start: number, duration: number, gain = 1) {
   for (const midi of notes) {
     const frequency = 440 * 2 ** ((midi - 69) / 12);
-    scheduleVoice(batch, frequency, start, start + duration, 0.2 / notes.length);
+    scheduleVoice(batch, frequency, start, start + duration, 0.2 * gain / notes.length);
   }
 }
 
@@ -56,11 +56,11 @@ function scheduleSounds(batch: AudioBatch, sounds: readonly PlaybackSound[], sta
   for (const sound of sounds) {
     const start = startTime + sound.offset;
     if (sound.kind === "chord") {
-      scheduleNotes(batch, backingVoicing(sound.chord), start, sound.duration);
+      scheduleNotes(batch, backingVoicing(sound.chord), start, sound.duration, sound.gain);
     } else if (sound.kind === "note") {
       scheduleNotes(batch, [sound.midi], start, sound.duration);
     } else {
-      scheduleVoice(batch, sound.accent ? 1320 : 880, start, start + 0.055, 0.12);
+      scheduleVoice(batch, sound.accent ? 1320 : 880, start, start + 0.055, 0.12 * (sound.gain ?? 1));
     }
   }
 }

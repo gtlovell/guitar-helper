@@ -1,23 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import type { createBrowserAudio } from "@/lib/music/browser-audio";
 import { type PlaybackClock, type PlaybackPlan, playbackSounds, readPlayhead, TEMPO } from "@/lib/music/playback";
+import { type Loop, loopPlaybackSounds, loopPosition } from "@/lib/music/playback-loop";
+import { BEATS_PER_BAR } from "@/lib/music/progression";
 
 type TransportOptions = {
   plan: PlaybackPlan;
   audio: ReturnType<typeof createBrowserAudio>;
   muted: boolean;
+  loop: Loop | null;
   initialBeat: number;
   initialTempo?: number;
   initialMetronome?: boolean;
   onAudioUnavailable: (unavailable: boolean) => void;
 };
 
-export function useTransport({ plan, audio, muted, initialBeat, initialTempo = TEMPO.initial, initialMetronome = false, onAudioUnavailable }: TransportOptions) {
+export function useTransport({ plan, audio, muted, loop, initialBeat, initialTempo = TEMPO.initial, initialMetronome = false, onAudioUnavailable }: TransportOptions) {
   const [beat, setBeat] = useState(initialBeat);
   const [tempo, setTempo] = useState(initialTempo);
   const [metronome, setMetronome] = useState(initialMetronome);
+  const [countIn, setCountIn] = useState(true);
+  const [leadMuted, setLeadMuted] = useState(false);
+  const [chordLevel, setChordLevel] = useState(1);
+  const [clickLevel, setClickLevel] = useState(1);
   const [clock, setClock] = useState<PlaybackClock | null>(null);
   const currentClock = useRef<PlaybackClock | null>(null);
+  const end = loop ? Infinity : plan.endBeat;
 
   useEffect(() => {
     if (!clock) return;
@@ -28,8 +36,8 @@ export function useTransport({ plan, audio, muted, initialBeat, initialTempo = T
     function tick() {
       if (!clock || clock !== currentClock.current) return;
 
-      const position = readPlayhead(clock, performance.now(), plan.endBeat);
-      if (position === plan.endBeat) {
+      const position = readPlayhead(clock, performance.now(), end);
+      if (position === end) {
         currentClock.current = null;
         audio.stopPlayback();
         setBeat(position);
@@ -45,10 +53,16 @@ export function useTransport({ plan, audio, muted, initialBeat, initialTempo = T
       }
 
       // Use the same running beat for the highlight and the next short audio scheduling window.
-      const until = Math.min(plan.endBeat, position + 0.15 / secondsPerBeat);
+      const until = Math.min(end, position + 0.15 / secondsPerBeat);
       const from = scheduledThrough ?? Math.max(clock.beat, position - 0.03 / secondsPerBeat);
       if (until <= from) return;
-      audio.schedulePlayback(playbackSounds(plan, from, until, position, secondsPerBeat, metronome, scheduledThrough === undefined));
+      const restarting = scheduledThrough === undefined;
+      const sounds = loop
+        ? loopPlaybackSounds(plan, loop, from, until, position, secondsPerBeat, {
+          metronome, chordLevel, clickLevel, lead: leadMuted ? undefined : loop.lead,
+        }, restarting)
+        : playbackSounds(plan, from, until, position, secondsPerBeat, metronome, restarting);
+      audio.schedulePlayback(sounds);
       scheduledThrough = until;
     }
 
@@ -58,10 +72,15 @@ export function useTransport({ plan, audio, muted, initialBeat, initialTempo = T
       window.clearInterval(timer);
       audio.stopPlayback();
     };
-  }, [audio, clock, metronome, muted, plan]);
+  }, [audio, chordLevel, clickLevel, clock, end, leadMuted, loop, metronome, muted, plan]);
+
+  function readClock() {
+    return currentClock.current ? readPlayhead(currentClock.current, performance.now(), end) : beat;
+  }
 
   function readPosition() {
-    return currentClock.current ? readPlayhead(currentClock.current, performance.now(), plan.endBeat) : beat;
+    const position = readClock();
+    return loop ? Math.max(loop.startBeat, loopPosition(loop, position)) : position;
   }
 
   function moveTo(position: number, playing: boolean, bpm = tempo) {
@@ -83,42 +102,56 @@ export function useTransport({ plan, audio, muted, initialBeat, initialTempo = T
     }
 
     if (!muted) prepareSound();
-    moveTo(beat >= plan.endBeat ? 0 : beat, true);
+    if (loop && (beat <= loop.startBeat || beat >= loop.endBeat)) {
+      moveTo(loop.startBeat - (countIn ? BEATS_PER_BAR : 0), true);
+    } else {
+      moveTo(beat >= plan.endBeat ? 0 : beat, true);
+    }
   }
 
   function seek(position: number) {
     if (currentClock.current && !muted && !audio.canSchedulePlayback()) prepareSound();
-    moveTo(position, currentClock.current !== null);
+    const inLoop = loop && (position < loop.startBeat || position >= loop.endBeat) ? loop.startBeat : position;
+    moveTo(inLoop, currentClock.current !== null);
   }
 
   function changeTempo(bpm: number) {
-    if (currentClock.current) moveTo(readPosition(), true, bpm);
+    if (currentClock.current) moveTo(readClock(), true, bpm);
     setTempo(bpm);
   }
 
   function toggleMetronome() {
-    if (currentClock.current) moveTo(readPosition(), true);
     setMetronome((enabled) => !enabled);
   }
 
   function refreshSound(enabled: boolean) {
     if (!currentClock.current) return;
     if (enabled) prepareSound();
-    moveTo(readPosition(), true);
+    moveTo(readClock(), true);
   }
 
+  const displayBeat = loop ? Math.max(loop.startBeat, loopPosition(loop, beat)) : beat;
   return {
-    beat,
+    beat: displayBeat,
     tempo,
     metronome,
+    countIn,
+    countRemaining: loop && clock ? Math.max(0, Math.ceil(loop.startBeat - beat)) : 0,
+    leadMuted,
+    chordLevel,
+    clickLevel,
     playing: clock !== null,
     readPosition,
     togglePlayback,
     seek,
     cue: (position: number) => moveTo(position, false),
-    stop: () => moveTo(0, false),
+    stop: () => moveTo(loop?.startBeat ?? 0, false),
     changeTempo,
     toggleMetronome,
     refreshSound,
+    toggleCountIn: () => setCountIn((enabled) => !enabled),
+    toggleLead: () => setLeadMuted((muted) => !muted),
+    setChordLevel,
+    setClickLevel,
   };
 }
