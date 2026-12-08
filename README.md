@@ -38,3 +38,4 @@ Filled markers show the current chord, outlined markers show the next chord, and
 Pathway options show up to three recommended destinations for the selected fret. Expand a destination to see alternate positions for that exact pitch, or open More destinations to see the remaining notes and octaves.
 
 VoicePath's pitch calculation runs in TypeScript in the browser. Guitar-LM integration is a later roadmap item.
+# guitar-helper
